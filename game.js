@@ -35,10 +35,55 @@ const ROUTE_META={
 };
 const ROUTE_ORDER=['village','reef','storm'];
 
-/* ---------- images (hero cutouts preserved 4:1; optional backgrounds if present) ---------- */
+/* ---------- underwater enemies (explicit deterministic patrol tables) ----------
+   Scene hooks only: patrol centres here, collision is a modest circle at the
+   enemy centre, separate from painted scenery and wall/barricade AABBs.
+   No spawns in the first ~650px; every entry is >280px from a mandatory wall x
+   and charge/pulse travel stays well short of the wall gaps. */
+const ENEMY_TABLES={
+  village:[ // gentle first route: 2 enemies
+    {type:'eel',x:3400,y:WATER+230,amp:85,speed:0.9,phase:0.7,trigger:185},
+    {type:'jelly',x:3950,y:WATER+190,amp:52,speed:0.75,phase:2.1,trigger:170}
+  ],
+  reef:[ // 4 enemies
+    {type:'eel',x:1650,y:WATER+180,amp:75,speed:1.0,phase:1.3,trigger:195},
+    {type:'jelly',x:2600,y:WATER+212,amp:58,speed:0.85,phase:3.4,trigger:180},
+    {type:'eel',x:3800,y:WATER+140,amp:90,speed:1.05,phase:4.2,trigger:200},
+    {type:'jelly',x:5000,y:WATER+200,amp:60,speed:0.9,phase:5.1,trigger:185}
+  ],
+  storm:[ // 5 enemies, faster charges/pulses
+    {type:'eel',x:1580,y:WATER+280,amp:80,speed:1.1,phase:0.4,trigger:200},
+    {type:'eel',x:2900,y:WATER+230,amp:70,speed:1.2,phase:2.8,trigger:200},
+    {type:'jelly',x:3750,y:WATER+210,amp:62,speed:1.0,phase:1.9,trigger:195},
+    {type:'eel',x:4900,y:WATER+150,amp:80,speed:1.25,phase:5.6,trigger:215},
+    {type:'jelly',x:6200,y:WATER+200,amp:65,speed:1.05,phase:3.9,trigger:200}
+  ]
+};
+const ENEMY_KINDS={
+  eel:{radius:25,tele:0.45,chargeDur:0.42,chargeDist:115,returnDur:0.9,coolTime:2.6,boxW:124,boxH:54},
+  jelly:{radius:23,tele:0.5,chargeDur:0.38,chargeDist:88,returnDur:1.0,coolTime:2.8,boxW:68,boxH:92}
+};
+function buildEnemies(id){
+  return ENEMY_TABLES[id].map(src=>{
+    const k=ENEMY_KINDS[src.type];
+    return Object.assign({},src,{kind:k,radius:k.radius,mode:'patrol',timer:0,cool:0,
+      cx:src.x,cy:src.y,anchorX:src.x,anchorY:src.y,fromX:src.x,fromY:src.y,dirX:1,dirY:0});
+  });
+}
+
+/* ---------- images (hero cutouts preserved 4:1; v2 worlds/enemies/props with cache-busting query) ---------- */
+const ASSET_V='?v=2';
 const heroImgs={};
 for(const k in HEROES){const im=new Image();im.decoding='async';im.src='assets/'+HEROES[k].img+'.webp';heroImgs[k]=im;}
-const bgImgs={}; // rendering reads bgImgs[route.id]; no optional background files are requested
+// side_scroll_mode: scenery-only parallax plates (see drawWorldArt); collision stays in route data.
+const worldImgs={};
+ROUTE_ORDER.forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
+const enemyImgs={};
+['eel','jelly'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
+const propImgs={rock:new Image(),wood:new Image()};
+propImgs.rock.decoding='async';propImgs.rock.src='assets/rock-prop.webp'+ASSET_V;
+propImgs.wood.decoding='async';propImgs.wood.src='assets/wood-prop.webp'+ASSET_V;
+function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 
 /* ---------- audio (created only after first interaction; preloaded Audio elements) ---------- */
 let sounds=null;
@@ -120,7 +165,7 @@ function buildRoute(id){
   guide.sort((a,b)=>a.x-b.x);
   const checkpoints=[{x:Math.round(L*0.33),y:WATER+96,active:false},{x:Math.round(L*0.66),y:WATER+96,active:false}];
   return {id:id,meta:meta,length:L,obstacles:obstacles,talismans:talismans,debris:debris,currents:currents,
-    barricades:barricades,walls:walls,checkpoints:checkpoints,guide:guide,
+    barricades:barricades,walls:walls,checkpoints:checkpoints,guide:guide,enemies:buildEnemies(id),
     beacon:{x:L-138,y:WATER+14},total:talismans.length};
 }
 
@@ -148,6 +193,7 @@ function computeScore(){
 function __tideState(){
   return {screen:screen,hero:heroId,route:routeId,x:player?Math.round(player.x):0,y:player?Math.round(player.y):0,
     hp:player?player.hp:0,collectibles:player?player.collected:0,elapsed:+elapsed.toFixed(2),
+    enemies:route.enemies?route.enemies.length:0,
     cooldown:player?+Math.max(0,player.cooldown).toFixed(2):0,state:screen,
     best:bests[routeId]?Object.assign({},bests[routeId]):null};
 }
@@ -359,6 +405,47 @@ function resolveCollisions(t){
   });
 }
 
+/* ---------- underwater enemies ---------- */
+function enemyPatrolCenter(e,t){
+  if(e.type==='eel')return {x:e.x+Math.sin(t*e.speed+e.phase)*e.amp,y:e.y+Math.sin(t*e.speed*2.6+e.phase*1.7)*9};
+  return {x:e.x+Math.sin(t*e.speed*0.7+e.phase)*16,y:e.y+Math.sin(t*e.speed+e.phase)*e.amp};
+}
+function enemyCenter(e,t){
+  if(e.mode==='patrol'){const c=enemyPatrolCenter(e,t);e.cx=c.x;e.cy=c.y;return c;}
+  return {x:e.cx,y:e.cy};
+}
+function updateEnemies(dt,t){
+  if(!player||!route.enemies)return;
+  route.enemies.forEach(e=>{
+    e.cool=Math.max(0,e.cool-dt);
+    if(e.mode==='patrol'){
+      const c=enemyCenter(e,t);
+      const dx=player.x-c.x,dy=player.y-c.y,d=Math.hypot(dx,dy);
+      if(d<e.trigger&&d>0.01&&e.cool<=0){
+        e.mode='tele';e.timer=e.kind.tele;e.anchorX=c.x;e.anchorY=c.y;e.cx=c.x;e.cy=c.y;
+        e.dirX=dx/d;e.dirY=dy/d; // locked at telegraph start: charge is straight, evade above/below
+      }
+    }else if(e.mode==='tele'){
+      e.timer-=dt;
+      if(e.timer<=0){e.mode='charge';e.timer=e.kind.chargeDur;}
+    }else if(e.mode==='charge'){
+      e.timer-=dt;
+      const p=clamp(1-e.timer/e.kind.chargeDur,0,1),ease=1-Math.pow(1-p,2);
+      e.cx=e.anchorX+e.dirX*e.kind.chargeDist*ease;
+      e.cy=e.anchorY+e.dirY*e.kind.chargeDist*ease;
+      if(e.timer<=0){e.mode='return';e.timer=e.kind.returnDur;e.fromX=e.cx;e.fromY=e.cy;}
+    }else if(e.mode==='return'){
+      e.timer-=dt;
+      const p=clamp(1-e.timer/e.kind.returnDur,0,1),sm=p*p*(3-2*p),c=enemyPatrolCenter(e,t);
+      e.cx=lerp(e.fromX,c.x,sm);e.cy=lerp(e.fromY,c.y,sm);
+      if(e.timer<=0){e.mode='patrol';e.cool=e.kind.coolTime;}
+    }
+    const c=enemyCenter(e,t);
+    const rr=30+e.radius; // modest contact circle; takeDamage/invulnerability handles the single hit
+    if(dist2(player.x,player.y,c.x,c.y)<rr*rr)takeDamage(c.x,c.y);
+  });
+}
+
 /* ---------- update ---------- */
 function updatePlayer(dt,t){
   const h=HEROES[heroId],inp=inputVec();
@@ -399,6 +486,7 @@ function updatePlayer(dt,t){
   if(prevAir&&!nowAir&&player.vy>200){splashParticles(player.x,WATER,22,340);playSound('splash');}
   player.airborne=nowAir;
   resolveCollisions(t);
+  updateEnemies(dt,t);
   if(screen!=='playing')return;
   // bubbles / wake / surface foam
   bubbleTimer-=dt;splashTimer-=dt;
@@ -508,28 +596,57 @@ function drawBranch(x,y,len,flip,phase){
     ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+flip*16,by-13);ctx.stroke();
     ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx-flip*10,by-12);ctx.stroke();}
 }
-function drawWater(t,cam){
+/* ---------- v2 painted worlds (parallax_layers, scenery only) ----------
+   Assets are 1920x1080 (16:9) cross-sections split in-file at y=278/720.
+   Each band is drawn full-width at tileW=W (same 16:9, no squash) and tiled
+   with LEFT-RIGHT reflected repeat; the in-file split lands exactly on WATER.
+   Ground art is non-collision: collision remains the separate route rectangles. */
+function drawPropTexture(img,x,y,w,h){
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  const tileH=Math.max(8,w*img.naturalHeight/img.naturalWidth);
+  for(let ty=y;ty<y+h;ty+=tileH)ctx.drawImage(img,x,ty,w,tileH);
+  ctx.restore();
+}
+function drawParallaxBand(img,cam,factor,destY,srcY,srcH,destH){
+  const tileW=W,shifted=cam*factor,tile0=Math.floor(shifted/tileW),off=shifted-tile0*tileW;
+  for(let j=-1;j<3;j++){
+    const x=-off+j*tileW;if(x>=W+tileW||x+tileW<=-tileW)continue;
+    const mirrored=((tile0+j)%2!==0);
+    ctx.save();
+    if(mirrored){ctx.translate(x+tileW,0);ctx.scale(-1,1);ctx.drawImage(img,0,srcY,img.naturalWidth,srcH,0,destY,tileW,destH);}
+    else ctx.drawImage(img,0,srcY,img.naturalWidth,srcH,x,destY,tileW,destH);
+    ctx.restore();
+  }
+}
+function drawWorldArt(img,cam){
+  const splitY=Math.round(img.naturalHeight*WATER/H); // 417 of 1080
+  drawParallaxBand(img,cam,0.22,0,0,splitY,WATER);
+  drawParallaxBand(img,cam,0.55,WATER,splitY,img.naturalHeight-splitY,H-WATER);
+}
+function drawWater(t,cam,overArt){
   const pal=route.meta.pal;
-  const g=ctx.createLinearGradient(0,WATER,0,H);
-  g.addColorStop(0,pal.water1);g.addColorStop(1,pal.water2);
-  ctx.fillStyle=g;ctx.fillRect(0,WATER,W,H-WATER+40);
-  // god rays
-  ctx.save();ctx.globalAlpha=0.07;ctx.fillStyle='#ffeec2';
+  if(!overArt){ // fallback only: opaque water block is never drawn over a loaded painting
+    const g=ctx.createLinearGradient(0,WATER,0,H);
+    g.addColorStop(0,pal.water1);g.addColorStop(1,pal.water2);
+    ctx.fillStyle=g;ctx.fillRect(0,WATER,W,H-WATER+40);
+  }
+  // god rays (very subtle over painted art, preserving its lighting)
+  ctx.save();ctx.globalAlpha=overArt?0.035:0.07;ctx.fillStyle='#ffeec2';
   for(let i=0;i<5;i++){const rx=((i*300+((t*14)%300))- (cam*0.3%300)+W)%(W+200)-100;
     ctx.beginPath();ctx.moveTo(rx,WATER);ctx.lineTo(rx+42,WATER);ctx.lineTo(rx+150,H);ctx.lineTo(rx+80,H);ctx.closePath();ctx.fill();}
   ctx.restore();
-  // surface waves
-  ctx.strokeStyle='rgba(236,248,240,.85)';ctx.lineWidth=2.6;ctx.beginPath();
+  // subtle real surface line at WATER (also the painted split, when art is loaded)
+  ctx.strokeStyle=overArt?'rgba(236,248,240,.65)':'rgba(236,248,240,.85)';ctx.lineWidth=2.6;ctx.beginPath();
   for(let x=0;x<=W;x+=16){const y=WATER+Math.sin(x*0.028+t*2.2+cam*0.012)*pal.wave+Math.sin(x*0.006-t*1.1)*2;
     if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
   ctx.stroke();
-  ctx.strokeStyle='rgba(255,233,184,.35)';ctx.lineWidth=1.4;ctx.beginPath();
+  ctx.strokeStyle=overArt?'rgba(255,233,184,.22)':'rgba(255,233,184,.35)';ctx.lineWidth=1.4;ctx.beginPath();
   for(let x=0;x<=W;x+=22){const y=WATER+7+Math.sin(x*0.04-t*2.8)*pal.wave;
     if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
   ctx.stroke();
 }
 function drawGuide(cam){
-  ctx.save();ctx.strokeStyle='rgba(255,232,170,.42)';ctx.lineWidth=2.4;ctx.setLineDash([9,15]);
+  ctx.save();ctx.strokeStyle='rgba(255,232,170,.20)';ctx.lineWidth=2;ctx.setLineDash([9,15]);
   ctx.beginPath();
   route.guide.forEach((p,i)=>{const x=p.x-cam,y=p.y;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
   ctx.stroke();ctx.restore();
@@ -538,8 +655,8 @@ function drawCurrents(cam,t){
   route.currents.forEach(c=>{
     const x=c.x-cam;if(x+c.w<0||x>W)return;
     ctx.save();
-    ctx.strokeStyle=c.fx<0?'rgba(150,210,180,.5)':(c.fy<0?'rgba(190,235,225,.55)':'rgba(255,205,140,.5)');
-    ctx.lineWidth=2;
+    ctx.strokeStyle=c.fx<0?'rgba(150,210,180,.30)':(c.fy<0?'rgba(190,235,225,.34)':'rgba(255,205,140,.30)');
+    ctx.lineWidth=1.7;
     for(let i=0;i<5;i++){
       const yy=c.y+((i*(c.h/5)+((t*46)%(c.h/5)))%c.h);
       ctx.beginPath();
@@ -549,13 +666,18 @@ function drawCurrents(cam,t){
         ctx.moveTo(xx,yy+14);ctx.lineTo(xx+dir*16,yy+22);ctx.moveTo(xx,yy+14);ctx.lineTo(xx+dir*16,yy+6);}
       ctx.stroke();
     }
-    if(c.kind==='slow'){for(let i=0;i<3;i++)drawSeaweed(x+60+i*(c.w/3),c.y+c.h-6,0.9,i*2.1,'rgba(74,132,98,.75)');}
+    if(c.kind==='slow'){for(let i=0;i<3;i++)drawSeaweed(x+60+i*(c.w/3),c.y+c.h-6,0.9,i*2.1,'rgba(74,132,98,.5)');}
     ctx.restore();
   });
 }
 function drawObstacle(o,screenX){
   const x=screenX;
   ctx.save();
+  if(imgLoaded(propImgs.rock)){ // texture the exact collision AABB, nothing drawn outside it
+    drawPropTexture(propImgs.rock,x,o.y,o.w,o.h);
+    ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.6;ctx.strokeRect(x,o.y,o.w,o.h);
+    ctx.restore();return;
+  }
   ctx.fillStyle=o.kind==='coral'?'#6d4a38':'#5b5348';
   ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.6;
   const jag=Math.floor(o.h/46);
@@ -576,6 +698,13 @@ function drawBarricade(b,cam){
   if(b.broken)return;
   const x=b.x-cam;if(x<-80||x>W+80 /*off*/)return;
   ctx.save();
+  if(imgLoaded(propImgs.wood)){ // wood texture clipped to the exact barricade AABB
+    drawPropTexture(propImgs.wood,x,b.y,b.w,b.h);
+    ctx.strokeStyle='rgba(42,28,14,.55)';ctx.lineWidth=2;
+    for(let y=b.y+6;y<b.y+b.h-8;y+=32){ctx.beginPath();ctx.moveTo(x,y+22);ctx.lineTo(x+b.w,y+22);ctx.stroke();}
+    ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;ctx.strokeRect(x,b.y,b.w,b.h);
+    ctx.restore();return;
+  }
   ctx.fillStyle='#7c5a33';ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;
   for(let y=b.y+6;y<b.y+b.h-8;y+=32){ctx.fillRect(x,y,b.w,24);ctx.strokeRect(x,y,b.w,24);}
   ctx.strokeStyle='#543a1e';ctx.lineWidth=7;
@@ -587,10 +716,15 @@ function drawBarricade(b,cam){
 function drawWall(w,cam,t){
   const x=w.x-cam;if(x<-120||x>W+120)return;
   wallSegments(w).forEach(s=>{
-    ctx.fillStyle='#5d5244';ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.4;
-    ctx.fillRect(x,s.y,w.w,s.h);ctx.strokeRect(x,s.y,w.w,s.h);
-    ctx.strokeStyle='rgba(25,20,14,.45)';ctx.lineWidth=1.6;
-    for(let yy=s.y+26;yy<s.y+s.h-8;yy+=30){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w.w,yy);ctx.stroke();}
+    if(imgLoaded(propImgs.rock)){ // rock texture clipped to each segment AABB (gaps stay open)
+      drawPropTexture(propImgs.rock,x,s.y,w.w,s.h);
+      ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.4;ctx.strokeRect(x,s.y,w.w,s.h);
+    }else{
+      ctx.fillStyle='#5d5244';ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.4;
+      ctx.fillRect(x,s.y,w.w,s.h);ctx.strokeRect(x,s.y,w.w,s.h);
+      ctx.strokeStyle='rgba(25,20,14,.45)';ctx.lineWidth=1.6;
+      for(let yy=s.y+26;yy<s.y+s.h-8;yy+=30){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w.w,yy);ctx.stroke();}
+    }
   });
   // kelp curtain on the shortcut gap
   const gy=w.shortY-w.shortH/2,gx=x+w.w/2;
@@ -613,6 +747,80 @@ function drawDebris(d,cam){
   ctx.strokeStyle='#543a1e';ctx.lineWidth=4;
   ctx.beginPath();ctx.moveTo(-d.r+3,-8);ctx.lineTo(d.r-3,-8);ctx.moveTo(-d.r+3,8);ctx.lineTo(d.r-3,8);ctx.stroke();
   ctx.fillStyle='#b98c52';ctx.fillRect(-7,-7,14,14);
+  ctx.restore();
+}
+function drawEnemyTelegraph(e,x,y,t){
+  if(e.mode!=='tele')return;
+  const pulse=1+Math.sin(t*10+e.phase)*0.12;
+  ctx.save();ctx.translate(x,y);
+  ctx.strokeStyle='rgba(255,190,95,.9)';ctx.lineWidth=3;ctx.setLineDash([8,7]);ctx.lineDashOffset=-t*30;
+  ctx.beginPath();ctx.arc(0,0,(e.radius+17)*pulse,0,6.29);ctx.stroke();ctx.setLineDash([]);
+  ctx.rotate(Math.atan2(e.dirY,e.dirX)); // chevrons point along the locked charge/pulse
+  ctx.strokeStyle='rgba(255,214,130,.95)';ctx.lineWidth=4;ctx.lineCap='round';
+  for(let i=0;i<2;i++){const cx0=e.radius+10+i*16;ctx.beginPath();ctx.moveTo(cx0-6,-9);ctx.lineTo(cx0+5,0);ctx.lineTo(cx0-6,9);ctx.stroke();}
+  ctx.restore();
+}
+function drawFallbackEel(e,t){
+  const wave=t*8+e.phase*3,pts=[];
+  for(let i=0;i<=12;i++){const u=i/12;pts.push({x:-64+118*u,y:Math.sin(u*6-wave)*(1-u*0.55)*6,r:4+11*Math.sin(Math.PI*(0.18+0.62*u))});}
+  ctx.beginPath();
+  pts.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y-p.r);else ctx.lineTo(p.x,p.y-p.r);});
+  for(let i=12;i>=0;i--)ctx.lineTo(pts[i].x,pts[i].y+pts[i].r);
+  ctx.closePath();
+  ctx.fillStyle='#356f60';ctx.strokeStyle='#17362f';ctx.lineWidth=2.5;ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(190,230,205,.55)';ctx.lineWidth=3;ctx.beginPath();
+  pts.forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,p.y+2);else ctx.lineTo(p.x,p.y+2);});ctx.stroke();
+  ctx.fillStyle='rgba(220,240,210,.65)';
+  for(let i=2;i<11;i+=2){const p=pts[i];ctx.beginPath();ctx.arc(p.x,p.y-p.r*0.35,2.6,0,6.29);ctx.fill();}
+  ctx.strokeStyle='#244f45';ctx.lineWidth=3;ctx.lineCap='round';
+  for(let i=3;i<11;i+=2){const p=pts[i];ctx.beginPath();ctx.moveTo(p.x,p.y-p.r);ctx.lineTo(p.x-5,p.y-p.r-8);ctx.stroke();}
+  ctx.fillStyle='#2a5d50';ctx.beginPath();ctx.moveTo(-64,pts[0].y);ctx.lineTo(-80,pts[0].y-11);ctx.lineTo(-78,pts[0].y+11);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#eef6df';ctx.beginPath();ctx.arc(40,-4,4.5,0,6.29);ctx.fill();
+  ctx.fillStyle='#14231f';ctx.beginPath();ctx.arc(41,-4,2.2,0,6.29);ctx.fill();
+  if(e.mode==='tele'){ctx.fillStyle='#e9a83a';ctx.beginPath();ctx.moveTo(48,2);ctx.lineTo(62,7+Math.sin(t*20)*2);ctx.lineTo(48,11);ctx.closePath();ctx.fill();}
+}
+function drawFallbackJelly(e,t){
+  const spread=e.mode==='tele'?1.18:1;
+  ctx.lineCap='round';
+  ctx.strokeStyle='rgba(240,170,212,.9)';ctx.lineWidth=3;
+  for(let i=0;i<7;i++){
+    const bx=-21+i*7,sw=Math.sin(t*3.2+e.phase+i*1.3)*5*spread,len=(34+Math.sin(t*2.4+i)*5)*(e.mode==='tele'?1.22:1);
+    ctx.beginPath();ctx.moveTo(bx,6);ctx.quadraticCurveTo(bx+sw,6+len*0.55,bx-sw*0.6,6+len);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(214,120,180,.92)';ctx.strokeStyle='#7a3a63';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(0,10,27,Math.PI,0);ctx.lineTo(27,10);ctx.quadraticCurveTo(0,20,-27,10);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(246,190,222,.75)';
+  ctx.beginPath();ctx.arc(-8,-8,11,Math.PI,0);ctx.lineTo(3,-8);ctx.quadraticCurveTo(-2,-1,-8,-8);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#ffe3f0';
+  [[-14,-13],[9,-17],[16,-6]].forEach(p=>{ctx.beginPath();ctx.arc(p[0],p[1],2.4,0,6.29);ctx.fill();});
+  ctx.strokeStyle='rgba(190,90,150,.9)';ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(-6,10);ctx.quadraticCurveTo(-10,22,-4,30);ctx.moveTo(6,10);ctx.quadraticCurveTo(10,22,4,30);ctx.stroke();
+}
+function drawFitted(img,boxW,boxH){
+  const s=Math.min(boxW/img.naturalWidth,boxH/img.naturalHeight),dw=img.naturalWidth*s,dh=img.naturalHeight*s;
+  ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
+}
+function drawEnemy(e,cam,t){
+  const c=enemyCenter(e,t),x=c.x-cam,y=c.y;
+  if(x<-170||x>W+170)return;
+  drawEnemyTelegraph(e,x,y,t);
+  const k=e.kind;
+  ctx.save();ctx.translate(x,y);
+  if(e.mode==='tele'){ctx.translate(Math.sin(t*42+e.phase)*2,Math.cos(t*37+e.phase)*1.4);}
+  if(e.type==='eel'){
+    let flip=1,tilt=0;
+    if(e.mode==='tele'||e.mode==='charge'){flip=e.dirX<0?-1:1;tilt=clamp(e.dirY*(flip>0?0.3:-0.3),-0.3,0.3);}
+    else{const vx=Math.cos(t*e.speed+e.phase);flip=vx<0?-1:1;tilt=Math.sin(t*e.speed*2.6+e.phase*1.7)*0.06;}
+    ctx.scale(flip,1);ctx.rotate(tilt);
+    if(imgLoaded(enemyImgs.eel))drawFitted(enemyImgs.eel,k.boxW,k.boxH);
+    else drawFallbackEel(e,t);
+  }else{
+    const inflate=e.mode==='tele'?1+Math.sin(t*16+e.phase)*0.1:(e.mode==='charge'?0.9:1+Math.sin(t*2.2+e.phase)*0.04);
+    const tilt=(e.mode==='tele'||e.mode==='charge')?clamp(e.dirX*0.16,-0.16,0.16):Math.sin(t*e.speed+e.phase)*0.06;
+    ctx.rotate(tilt);ctx.scale(inflate,1-(inflate-1)*0.55);
+    if(imgLoaded(enemyImgs.jelly))drawFitted(enemyImgs.jelly,k.boxW,k.boxH);
+    else drawFallbackJelly(e,t);
+  }
   ctx.restore();
 }
 function drawTalisman(tl,cam,t){
@@ -736,7 +944,7 @@ function drawFallbackShark(h,t){
   ctx.strokeStyle='#1d1a14';ctx.lineWidth=4;
   ctx.beginPath();ctx.moveTo(2,-bh*0.92);ctx.lineTo(-16,-bh*0.5);ctx.stroke(); // leg back
   ctx.beginPath();ctx.moveTo(4,-bh*0.9);ctx.lineTo(20,-bh*0.55);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(4,-bh*0.9);ctx.lineTo(26,-bh*1.02);ctx.stroke(); // arm to flame
+  ctx.beginPath();ctx.moveTo(4,-bh*0.9);ctx.lineTo(26,-bh*1.02);ctx.stroke(); // arm forward
   ctx.strokeStyle=h.trim;ctx.lineWidth=3;
   ctx.beginPath();ctx.moveTo(3,-bh*0.98);ctx.lineTo(1,-bh*0.7);ctx.stroke();
 }
@@ -768,20 +976,6 @@ function drawPlayer(t,cam){
     drawFallbackShark(h,t);
   }
   ctx.restore();
-  // signal flame held by the rider
-  const fx=x+boxW*0.22,fy=y-boxH/2-22+Math.sin(player.pitch)*10;
-  ctx.save();
-  const fl=1+Math.sin(t*11)*0.13;
-  const g=ctx.createRadialGradient(fx,fy,1,fx,fy,34);
-  g.addColorStop(0,'rgba(255,226,160,.85)');g.addColorStop(1,'rgba(255,180,80,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(fx,fy,34,0,6.29);ctx.fill();
-  ctx.fillStyle='#ff9d2e';ctx.strokeStyle='#7a3c08';ctx.lineWidth=1.6;
-  ctx.beginPath();ctx.moveTo(fx-7,fy+8);
-  ctx.quadraticCurveTo(fx-8,fy-8*fl,fx,fy-18*fl);
-  ctx.quadraticCurveTo(fx+8,fy-8*fl,fx+7,fy+8);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle='#ffe9a8';ctx.beginPath();ctx.ellipse(fx,fy+2,3.4,6,0,0,6.29);ctx.fill();
-  ctx.restore();
-  if(screen==='playing'&&Math.random()<0.22)spawnP({x:player.x+boxW*0.22,y:player.y-boxH/2-30,vx:-40,vy:-50,life:0.5,max:0.5,size:1.8,color:'#ffca7a',type:'spark'});
 }
 function drawParticles(cam){
   particles.forEach(p=>{
@@ -809,32 +1003,35 @@ function render(t){
   const pal=route.meta.pal;
   const shx=shake?(Math.random()-0.5)*shake:0,shy=shake?(Math.random()-0.5)*shake:0;
   ctx.translate(shx,shy);
-  // sky
-  const sg=ctx.createLinearGradient(0,0,0,WATER);
-  sg.addColorStop(0,pal.sky1);sg.addColorStop(1,pal.sky2);
-  ctx.fillStyle=sg;ctx.fillRect(-30,-30,W+60,WATER+34);
-  // sun + clouds
-  ctx.fillStyle='rgba(255,238,190,.9)';ctx.beginPath();ctx.arc(1010-(camX*0.05%1600)+camX*0.05,WATER-150,34,0,6.29);ctx.fill();
-  ctx.fillStyle='rgba(255,244,210,.5)';
-  for(let i=0;i<4;i++){const cx=((i*430+camX*0.06*0+ ((t*6+i*90)%1600)))-camX*0.06%1600;const x=((i*430 - camX*0.08 + t*5)%(W+300)+W+300)%(W+300)-150;
-    ctx.beginPath();ctx.ellipse(x,58+i*22,74,15,0,0,6.29);ctx.fill();}
-  drawMountains(0.16,route.meta.seed,pal,camX,t);
-  // optional supplied background painting, if the file exists
-  const bg=bgImgs[route.id];
-  if(bg&&bg.complete&&bg.naturalWidth>0){
-    const bw=1500,bh=430;
-    ctx.save();ctx.globalAlpha=0.45;
-    const off=-(camX*0.32%bw);
-    for(let x=off;x<W;x+=bw)ctx.drawImage(bg,x,WATER-bh+40,bw,bh);
-    ctx.restore();
+  const worldImg=worldImgs[route.id];
+  const worldLoaded=imgLoaded(worldImg);
+  if(worldLoaded){
+    // Underfill only covers shake overscan; the painted parallax bands are the visible art.
+    const ug=ctx.createLinearGradient(0,0,0,WATER);ug.addColorStop(0,pal.sky1);ug.addColorStop(1,pal.sky2);
+    ctx.fillStyle=ug;ctx.fillRect(-30,-30,W+60,WATER+30);
+    const uw=ctx.createLinearGradient(0,WATER,0,H);uw.addColorStop(0,pal.water1);uw.addColorStop(1,pal.water2);
+    ctx.fillStyle=uw;ctx.fillRect(-30,WATER,W+60,H-WATER+40);
+    drawWorldArt(worldImg,camX);
+    drawWater(t,camX,true); // subtle surface line + light only, no opaque block over the painting
+  }else{
+    // fallback procedural scenery, only until a painted world image loads
+    const sg=ctx.createLinearGradient(0,0,0,WATER);
+    sg.addColorStop(0,pal.sky1);sg.addColorStop(1,pal.sky2);
+    ctx.fillStyle=sg;ctx.fillRect(-30,-30,W+60,WATER+34);
+    // sun + clouds
+    ctx.fillStyle='rgba(255,238,190,.9)';ctx.beginPath();ctx.arc(1010-(camX*0.05%1600)+camX*0.05,WATER-150,34,0,6.29);ctx.fill();
+    ctx.fillStyle='rgba(255,244,210,.5)';
+    for(let i=0;i<4;i++){const cx=((i*430+camX*0.06*0+ ((t*6+i*90)%1600)))-camX*0.06%1600;const x=((i*430 - camX*0.08 + t*5)%(W+300)+W+300)%(W+300)-150;
+      ctx.beginPath();ctx.ellipse(x,58+i*22,74,15,0,0,6.29);ctx.fill();}
+    drawMountains(0.16,route.meta.seed,pal,camX,t);
+    drawHouses(0.42,WATER+64,route.meta.seed*3+5,false,camX);
+    drawWater(t,camX,false);
+    // sunken town beneath the surface
+    drawHouses(0.66,H+16,route.meta.seed*7+11,true,camX);
+    // back seaweed
+    const swSeg=150,s0=Math.floor(camX*0.8/swSeg)-1;
+    for(let i=s0;i<s0+12;i++){const x=i*swSeg-camX*0.8+hash(i*4.4)*70;if(x>-40&&x<W+40)drawSeaweed(x,H-12,1+hash(i)*0.5,i*1.7,'rgba(52,102,84,.55)');}
   }
-  drawHouses(0.42,WATER+64,route.meta.seed*3+5,false,camX);
-  drawWater(t,camX);
-  // sunken town beneath the surface
-  drawHouses(0.66,H+16,route.meta.seed*7+11,true,camX);
-  // back seaweed
-  const swSeg=150,s0=Math.floor(camX*0.8/swSeg)-1;
-  for(let i=s0;i<s0+12;i++){const x=i*swSeg-camX*0.8+hash(i*4.4)*70;if(x>-40&&x<W+40)drawSeaweed(x,H-12,1+hash(i)*0.5,i*1.7,'rgba(52,102,84,.55)');}
   drawGuide(camX);
   drawCurrents(camX,t);
   drawStartDock(camX);
@@ -844,15 +1041,17 @@ function render(t){
   route.obstacles.forEach(o=>{const x=o.x-camX;if(x>-160&&x<W+160)drawObstacle(o,x);});
   route.barricades.forEach(b=>drawBarricade(b,camX));
   route.debris.forEach(d=>{debrisPos(d,t);if(d.cx-camX>-70&&d.cx-camX<W+70)drawDebris(d,camX);});
+  if(route.enemies)route.enemies.forEach(e=>drawEnemy(e,camX,t));
   route.talismans.forEach(tl=>drawTalisman(tl,camX,t));
   drawParticles(camX);
   drawPlayer(t,camX);
   drawScanFx(camX,t);
-  // foreground pine branches drifting past at the top
-  const bSeg=620,b0=Math.floor(camX*1.18/bSeg)-1;
-  for(let i=b0;i<b0+4;i++){const x=i*bSeg-camX*1.18+hash(i*9.1)*220;if(x>-380&&x<W+80&&hash(i*3.7)>0.35)drawBranch(x,-16,150+hash(i*2)*90,1,i*2.2);}
-  const fSeg=470,f0=Math.floor(camX*1.12/fSeg)-1;
-  for(let i=f0;i<f0+5;i++){const x=i*fSeg-camX*1.12+hash(i*6.3)*260;if(x>-50&&x<W+50&&hash(i*8.9)>0.45)drawSeaweed(x,H+4,1.5,i*2.9,'rgba(24,52,44,.75)');}
+  if(!worldLoaded){ // procedural pine/seaweed foreground only in fallback; painted worlds carry their own depth
+    const bSeg=620,b0=Math.floor(camX*1.18/bSeg)-1;
+    for(let i=b0;i<b0+4;i++){const x=i*bSeg-camX*1.18+hash(i*9.1)*220;if(x>-380&&x<W+80&&hash(i*3.7)>0.35)drawBranch(x,-16,150+hash(i*2)*90,1,i*2.2);}
+    const fSeg=470,f0=Math.floor(camX*1.12/fSeg)-1;
+    for(let i=f0;i<f0+5;i++){const x=i*fSeg-camX*1.12+hash(i*6.3)*260;if(x>-50&&x<W+50&&hash(i*8.9)>0.45)drawSeaweed(x,H+4,1.5,i*2.9,'rgba(24,52,44,.75)');}
+  }
   // storm rain
   if(route.id==='storm'){
     ctx.save();ctx.strokeStyle='rgba(220,232,228,.4)';ctx.lineWidth=1.6;
@@ -968,12 +1167,12 @@ function startGame(){
   showScreen('playing');
   const tok=++startToken;
   const hint=$('hintToast'),goal=$('goalToast');
-  goal.textContent='Донесите сигнальное пламя до маяка справа';goal.classList.remove('hidden');
+  goal.textContent='Довезите сигнальный фонарь до маяка справа';goal.classList.remove('hidden');
   hint.classList.remove('fade');hint.classList.remove('hidden');
   setTimeout(()=>{if(tok===startToken)goal.classList.add('hidden');},5200);
   setTimeout(()=>{if(tok===startToken)hint.classList.add('fade');},6800);
   setTimeout(()=>{if(tok===startToken)hint.classList.add('hidden');},7800);
-  announce(route.meta.name+'. Довезите пламя до маяка.');
+  announce(route.meta.name+'. Довезите сигнальный фонарь до маяка.');
   updateHUD(true);
 }
 function pauseGame(){
@@ -1005,14 +1204,14 @@ function defeat(){
   if(screen!=='playing')return;
   populateEnd(false,computeScore());
   showScreen('lost');
-  announce('Пламя погасло. Можно продолжить с контрольного фонаря.');
+  announce('Не удалось довезти фонарь. Можно продолжить с контрольного фонаря.');
 }
 function populateEnd(won,sc){
   endMode=won?'won':'lost';
-  $('endEyebrow').textContent=won?'Маяк зажжён':'Пламя погасло';
+  $('endEyebrow').textContent=won?'Маяк зажжён':'Путь прерван';
   $('endTitle').textContent=won?'Сигнал дошёл':'Не удалось в этот раз';
   $('endText').textContent=won?
-    'Вы довезли сигнальное пламя до маяка по маршруту «'+route.meta.name+'».':
+    'Вы довезли сигнальный фонарь до маяка по маршруту «'+route.meta.name+'».':
     'Акула устала, но контрольные фонари помнят путь. Продолжите с последнего зажжённого фонаря.';
   $('resTime').textContent=fmtTime(elapsed);
   $('resTalismans').textContent=player.collected+' / '+route.total;

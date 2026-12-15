@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Самураи прилива</title>
-<meta name="description" content="Донесите сигнальное пламя до маяка через затопленный средневековый японский город.">
+<meta name="description" content="Довезите сигнальный фонарь до маяка через затопленный средневековый японский город.">
 <link rel="icon" href="assets/genzo.webp" type="image/webp">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <div id="stage">
@@ -23,6 +23,7 @@
       </div>
       <div class="tally"><span class="talisman-icon" aria-hidden="true"></span><span id="talismanCount">0 / 0</span></div>
       <div class="hero-name" id="hudHero">Гэндзо</div>
+      <div class="cargo-label" id="cargoLabel">Сигнальный фонарь</div>
     </div>
     <div class="hud-center panel-chip">
       <div class="route-line"><span id="routeNameHud">Затопленная деревня</span></div>
@@ -40,8 +41,8 @@
     </div>
   </div>
 
-  <div id="goalToast" class="hidden" role="status">Донесите сигнальное пламя до маяка справа</div>
-  <div id="hintToast" class="hidden">WASD или стрелки — движение · Пробел — способность · Esc — пауза</div>
+  <div id="goalToast" class="hidden" role="status">Довезите сигнальный фонарь до маяка справа</div>
+  <div id="hintToast" class="hidden"><span class="hint-desktop">WASD или стрелки — движение · Пробел — способность · Esc — пауза</span><span class="hint-touch">Джойстик слева — движение · кнопка справа — способность · ❚❚ сверху — пауза</span></div>
   <div id="announcer" class="sr-only" aria-live="polite"></div>
 
   <div id="portraitHint" role="note">Поверните телефон горизонтально — так удобнее плыть</div>
@@ -53,7 +54,6 @@
     </div>
     <button type="button" id="abilityBtn" aria-label="Способность героя">
       <span id="abilityLabel">Рывок</span>
-      <span class="ability-key">Пробел</span>
       <span id="abilityCooldown"></span>
     </button>
   </div>
@@ -66,9 +66,9 @@
   <section id="screen-home" class="screen">
     <div class="home-veil" aria-hidden="true"></div>
     <div class="home-panel">
-      <p class="eyebrow">Затопленный город ждёт сигнального огня</p>
+      <p class="eyebrow">Затопленный город ждёт сигнальный фонарь</p>
       <h1>Самураи<br>прилива</h1>
-      <p class="home-lead">Скачите на акуле по крышам и рифам, собирайте талисманы и донесите пламя до маяка.</p>
+      <p class="home-lead">Скачите на акуле по крышам и рифам, собирайте талисманы и довезите сигнальный фонарь до маяка.</p>
       <nav class="menu-col" aria-label="Главное меню">
         <button type="button" class="btn btn-primary btn-big" id="playBtn">Играть</button>
         <button type="button" class="btn btn-big" id="helpBtn">Как играть</button>
@@ -84,7 +84,7 @@
       <div class="sheet-head">
         <div>
           <h2 id="selectTitle">Выберите самурая и маршрут</h2>
-          <p class="sheet-sub">Все герои и маршруты доступны сразу. Способность — на Пробел или кнопкой справа.</p>
+          <p class="sheet-sub">Все герои и маршруты доступны сразу. <span class="hint-desktop">Способность — на Пробел или кнопкой справа.</span><span class="hint-touch">Способность — кнопкой справа.</span></p>
         </div>
         <button type="button" class="btn btn-small" id="selectBackBtn">Назад</button>
       </div>
@@ -149,12 +149,12 @@
     <div class="sheet">
       <div class="sheet-head"><h2 id="helpTitle">Как играть</h2><button type="button" class="btn btn-small" data-back>Назад</button></div>
       <div class="help-grid">
-        <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальное пламя до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
+        <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальный фонарь до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
         <div><h3>Компьютер</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — движение с инерцией.<br><kbd>Пробел</kbd> — способность героя.<br><kbd>Esc</kbd> — пауза.</p></div>
-        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
+        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Пауза — кнопка ❚❚ сверху справа. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
         <div><h3>Герои</h3><p><strong>Гэндзо</strong> — рывок: неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — сонар: открывает ближайшие тайники и проходы в водорослях.<br><strong>Рэн</strong> — прыжок: у поверхности эффектно вылетает из воды, не теряя хода.</p></div>
-        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Пробел не обязателен: каждый маршрут проходим и без способности.</p></div>
-        <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает пламя.</p></div>
+        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Способность не обязательна: каждый маршрут проходим и без неё. Мурена и медуза патрулируют воду: перед броском или пульсом они коротко вспыхивают предупреждающим кольцом — успейте уйти выше или ниже, без лишнего риска.</p></div>
+        <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает фонарь.</p></div>
       </div>
     </div>
   </section>
@@ -174,7 +174,7 @@
   <section id="screen-pause" class="screen hidden overlay-dim" aria-labelledby="pauseTitle">
     <div class="sheet sheet-narrow center-sheet">
       <h2 id="pauseTitle">Пауза</h2>
-      <p class="sheet-sub" id="pauseInfo">Пламя ждёт. Вода — тоже.</p>
+      <p class="sheet-sub" id="pauseInfo">Фонарь ждёт. Вода — тоже.</p>
       <div class="menu-col">
         <button type="button" class="btn btn-primary btn-big" id="resumeBtn">Продолжить</button>
         <button type="button" class="btn btn-big" id="restartBtn">Заново</button>
@@ -189,7 +189,7 @@
     <div class="sheet sheet-narrow center-sheet">
       <p class="eyebrow" id="endEyebrow">Маяк зажжён</p>
       <h2 id="endTitle">Сигнал дошёл</h2>
-      <p id="endText">Талисманы собраны, пламя доставлено.</p>
+      <p id="endText">Талисманы собраны, фонарь доставлен.</p>
       <div class="result-box" id="resultBox">
         <div><span>Время</span><strong id="resTime">00:00</strong></div>
         <div><span>Талисманы</span><strong id="resTalismans">0</strong></div>
@@ -204,6 +204,6 @@
     </div>
   </section>
 </div>
-<script src="game.js"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>
