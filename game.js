@@ -231,7 +231,7 @@ let respawn={x:150,y:WATER+120};
 function resetPlayer(tx,ty){
   const h=HEROES[heroId];
   player={x:tx||150,y:ty||WATER+120,vx:0,vy:0,hp:h.maxHp,invuln:1.2,cooldown:0,dashTimer:0,scanTimer:0,
-    pitch:0,airborne:false,collected:0,caches:0,breaks:0,thud:0,dead:false};
+    pitch:0,swimPhase:0,airborne:false,collected:0,caches:0,breaks:0,thud:0,dead:false};
   particles=[];scanFx=null;shake=0;
 }
 resetPlayer();
@@ -273,19 +273,31 @@ function updateParticles(dt){
 
 /* ---------- input ---------- */
 const keys=new Set();
-/* Touch/pen joystick (v7): logical input saturates at JOY_TOUCH_SATURATE of the
-   radius (a healthy thumb move no longer needs the rim) with a small radial
-   dead zone rescaled above it, so gentle input stays precise. The visual knob
-   keeps its old clamped travel. Mouse position and keyboard keep the old map.
-   The active pointer's type is stored from pointerdown until release. */
+/* Touch/pen joystick (v8): the pad centre is cached once per gesture, so a
+   mid-gesture reflow cannot move the origin. A touch/pen grab inside the knob
+   keeps a fixed grab offset (no pointerdown jump); a far-off-centre touch
+   still steers from the pad centre at once, as before. Logical touch/pen
+   input uses a slightly larger dead zone, a smoothstep near-centre curve
+   (midpoint and saturation preserved) and a short 48 ms exponential low pass
+   advanced with dt in updatePlayer. Mouse and keyboard keep the old map.
+   The active pointer's type is stored from pointerdown until release, and a
+   second pointer can never steal the stick. */
 const JOY_TOUCH_SATURATE=0.73;
-const JOY_TOUCH_DEADZONE=0.12;
+const JOY_TOUCH_DEADZONE=0.16;
+const JOY_TOUCH_TAU=0.048;
 const TOUCH_SWIM_SPEED_FACTOR=1.12;
 const TOUCH_SWIM_RESPONSE_FACTOR=1.25;
-let joyVec={x:0,y:0},joyId=null,joyMode=null;
+let joyVec={x:0,y:0},joyTarget={x:0,y:0},joyId=null,joyMode=null,joyOrigin=null,joyGrab={x:0,y:0};
 function bodyIsTouch(){try{return !!(document.body&&document.body.classList&&document.body.classList.contains&&document.body.classList.contains('touch'));}catch(e){return false;}}
 function touchSteeringActive(){return joyId!==null&&(joyMode==='touch'||joyMode==='pen');}
-function clearInputs(){keys.clear();joyVec={x:0,y:0};joyId=null;joyMode=null;const k=$('joystickKnob');if(k)k.style.transform='translate(-50%,-50%)';}
+function clearInputs(){keys.clear();joyVec={x:0,y:0};joyTarget={x:0,y:0};joyId=null;joyMode=null;joyOrigin=null;joyGrab={x:0,y:0};const k=$('joystickKnob');if(k)k.style.transform='translate(-50%,-50%)';}
+function advanceJoyFilter(dt){
+  if(!(dt>0)||joyId===null||!(joyMode==='touch'||joyMode==='pen'))return;
+  const k=1-Math.exp(-dt/JOY_TOUCH_TAU);
+  let nx=joyVec.x+(joyTarget.x-joyVec.x)*k,ny=joyVec.y+(joyTarget.y-joyVec.y)*k;
+  if(Math.hypot(joyTarget.x-nx,joyTarget.y-ny)<0.002){nx=joyTarget.x;ny=joyTarget.y;}
+  joyVec={x:nx,y:ny};
+}
 function focusedButton(e){
   let btn=(e&&e.target&&e.target.tagName==='BUTTON')?e.target:null;
   if(!btn&&document.activeElement&&document.activeElement.tagName==='BUTTON')btn=document.activeElement;
@@ -326,27 +338,44 @@ document.addEventListener('visibilitychange',()=>{lastTs=performance.now();if(do
 
 const joyEl=$('joystick'),knobEl=$('joystickKnob');
 function joyUpdate(e){
-  const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  const dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  let o=joyOrigin;
+  if(!o){
+    const r=joyEl.getBoundingClientRect();
+    o={cx:r.left+r.width/2,cy:r.top+r.height/2,halfW:r.width/2||1,halfH:r.height/2||1,travel:Math.max(10,(r.width-knobEl.offsetWidth)/2-2)};
+  }
+  const dx=((e.clientX-joyGrab.x)-o.cx)/o.halfW,dy=((e.clientY-joyGrab.y)-o.cy)/o.halfH;
   const rawM=Math.hypot(dx,dy);
   // visual knob position: unchanged, clamped to the old full travel in every mode
   let vx=dx,vy=dy;if(rawM>1){vx/=rawM;vy/=rawM;}
-  let lx=vx,ly=vy;
   const mode=joyMode||e.pointerType||'';
   if(mode==='touch'||mode==='pen'){
-    if(rawM<=JOY_TOUCH_DEADZONE){lx=0;ly=0;}
+    if(rawM<=JOY_TOUCH_DEADZONE){joyTarget={x:0,y:0};}
     else{
       const scaled=clamp((rawM-JOY_TOUCH_DEADZONE)/(JOY_TOUCH_SATURATE-JOY_TOUCH_DEADZONE),0,1);
-      lx=dx/rawM*scaled;ly=dy/rawM*scaled;
+      const shaped=scaled*scaled*(3-2*scaled);
+      joyTarget={x:dx/rawM*shaped,y:dy/rawM*shaped};
     }
+  }else{
+    joyTarget={x:vx,y:vy};joyVec={x:vx,y:vy};
   }
-  joyVec={x:lx,y:ly};
-  const travel=Math.max(10,(r.width-knobEl.offsetWidth)/2-2);
-  knobEl.style.transform='translate(-50%,-50%) translate('+(vx*travel)+'px,'+(vy*travel)+'px)';
+  knobEl.style.transform='translate(-50%,-50%) translate('+(vx*o.travel)+'px,'+(vy*o.travel)+'px)';
 }
-joyEl.addEventListener('pointerdown',e=>{ensureAudio();if(e.pointerType!=='mouse')document.body.classList.add('touch');joyId=e.pointerId;joyMode=e.pointerType||'mouse'; /* real pointer events always carry a type; touch/pen scaling applies only to those */try{joyEl.setPointerCapture(e.pointerId);}catch(err){}joyUpdate(e);e.preventDefault();});
+joyEl.addEventListener('pointerdown',e=>{
+  ensureAudio();if(e.pointerType!=='mouse')document.body.classList.add('touch');
+  if(joyId!==null&&joyId!==undefined){e.preventDefault();return;}
+  joyId=e.pointerId;joyMode=e.pointerType||'mouse'; /* real pointer events always carry a type; touch/pen scaling applies only to those */
+  try{joyEl.setPointerCapture(e.pointerId);}catch(err){}
+  const r=joyEl.getBoundingClientRect(),knobW=knobEl.offsetWidth||56;
+  joyOrigin={cx:r.left+r.width/2,cy:r.top+r.height/2,halfW:r.width/2||1,halfH:r.height/2||1,travel:Math.max(10,(r.width-knobW)/2-2),knobR:knobW/2};
+  joyGrab={x:0,y:0};joyVec={x:0,y:0};joyTarget={x:0,y:0};
+  if((e.pointerType==='touch'||e.pointerType==='pen')&&typeof e.clientX==='number'&&typeof e.clientY==='number'){
+    const gx=e.clientX-joyOrigin.cx,gy=e.clientY-joyOrigin.cy;
+    if(Math.hypot(gx,gy)<=joyOrigin.knobR)joyGrab={x:gx,y:gy};
+  }
+  joyUpdate(e);e.preventDefault();
+});
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyUpdate(e);});
-function joyEnd(e){if(!e||e.pointerId===undefined||e.pointerId===joyId){joyId=null;joyMode=null;joyVec={x:0,y:0};knobEl.style.transform='translate(-50%,-50%)';}}
+function joyEnd(e){if(!e||e.pointerId===undefined||e.pointerId===joyId){joyId=null;joyMode=null;joyVec={x:0,y:0};joyTarget={x:0,y:0};joyOrigin=null;joyGrab={x:0,y:0};knobEl.style.transform='translate(-50%,-50%)';}}
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);joyEl.addEventListener('lostpointercapture',joyEnd);
 joyEl.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -544,11 +573,24 @@ function wallSegments(w){
   if(cur<bottom)segs.push({x:w.x,y:cur,w:w.w,h:bottom-cur});
   return segs;
 }
+function isViewportMobile(){
+  return !!(lastCssW<=640&&lastCssW<lastCssH||(lastCssH<=500&&lastCssW>lastCssH&&document.body&&document.body.classList&&document.body.classList.contains('in-game')));
+}
+function isMobileVisual(){return !!(isViewportMobile()||bodyIsTouch());}
+function shakeSuppressed(){
+  try{if(prefersReducedMotion())return true;}catch(e){}
+  return isMobileVisual();
+}
+function slideOffSurface(p){
+  if(player.dashTimer>0||!(bodyIsTouch()||touchSteeringActive()))return;
+  const vn=player.vx*p.x+player.vy*p.y;
+  if(vn<0){player.vx-=vn*p.x;player.vy-=vn*p.y;}
+}
 function takeDamage(hx,hy){
   if(player.invuln>0||player.dashTimer>0||screen!=='playing')return;
   player.hp-=1;player.invuln=1.5;player.vx=-330;
   player.vy+=(player.y<hy?-190:190);
-  shake=9;playSound('bump');burst(player.x,player.y,14,'#e8a06a','spark',220);
+  shake=shakeSuppressed()?0:9;playSound('bump');burst(player.x,player.y,14,'#e8a06a','spark',220);
   announce('Столкновение. Осталось сердец: '+player.hp);
   updateHUD(true);
   if(player.hp<=0)defeat();
@@ -564,6 +606,7 @@ function resolveCollisions(t){
     const p=circlePolyPush(player.x,player.y,r,o,()=>stonePoints(o,mode,stoneSeed(o)));
     if(!p)return;
     player.x+=p.x*p.depth;player.y+=p.y*p.depth;
+    slideOffSurface(p);
     takeDamage(o.x+o.w/2,o.y+o.h/2);
   });
   route.walls.forEach(w=>{
@@ -572,6 +615,7 @@ function resolveCollisions(t){
       const p=circlePolyPush(player.x,player.y,r,s,()=>stonePoints(s,mode,stoneSeed(s)));
       if(!p)return;
       player.x+=p.x*p.depth;player.y+=p.y*p.depth;
+      slideOffSurface(p);
       takeDamage(s.x+s.w/2,s.y+s.h/2);
     });
   });
@@ -585,7 +629,10 @@ function resolveCollisions(t){
       playSound('bump');announce('Баррикада сломана');return;
     }
     player.x+=p.x*p.depth;player.y+=p.y*p.depth;
-    if(Math.abs(p.x)>0.7){player.vx=p.x<0?Math.min(player.vx,-60):Math.max(player.vx,60);if(player.thud<=0){playSound('bump');player.thud=0.5;shake=Math.max(shake,3);}}
+    if(bodyIsTouch()||touchSteeringActive()){
+      slideOffSurface(p);
+      if(player.thud<=0){playSound('bump');player.thud=0.5;}
+    }else if(Math.abs(p.x)>0.7){player.vx=p.x<0?Math.min(player.vx,-60):Math.max(player.vx,60);if(player.thud<=0){playSound('bump');player.thud=0.5;shake=Math.max(shake,3);}}
   });
   route.debris.forEach(d=>{
     debrisPos(d,t);
@@ -602,6 +649,7 @@ function resolveCollisions(t){
       else{dx/=dd;dy/=dd;}
       const push=r+logR-dd;
       player.x+=dx*push;player.y+=dy*push;
+      slideOffSurface({x:dx,y:dy});
       takeDamage(d.cx,d.cy);
     }
   });
@@ -649,7 +697,20 @@ function updateEnemies(dt,t){
 }
 
 /* ---------- update ---------- */
+function updatePlayerVisual(dt){
+  if(!player||!(dt>0)||document.hidden)return;
+  if(typeof player.swimPhase!=='number'||!isFinite(player.swimPhase))player.swimPhase=0;
+  const spdF=clamp(Math.hypot(player.vx,player.vy)/360,0.4,2.2);
+  player.swimPhase=(player.swimPhase+dt*9*spdF)%(Math.PI*2);
+  const mobile=isMobileVisual();
+  let targetPitch=player.vy*0.00055+(player.airborne?-player.vx*0.00004:0);
+  targetPitch=clamp(targetPitch,mobile?-0.18:-0.36,mobile?0.22:0.42);
+  if(typeof player.pitch!=='number'||!isFinite(player.pitch))player.pitch=0;
+  player.pitch+=(targetPitch-player.pitch)*(1-Math.exp(-9*dt));
+  if(mobile)player.pitch=clamp(player.pitch,-0.20,0.24);
+}
 function updatePlayer(dt,t){
+  advanceJoyFilter(dt);
   const h=HEROES[heroId],inp=inputVec();
   player.cooldown=Math.max(0,player.cooldown-dt);
   player.invuln=Math.max(0,player.invuln-dt);
@@ -694,6 +755,7 @@ function updatePlayer(dt,t){
   player.airborne=nowAir;
   resolveCollisions(t);
   updateEnemies(dt,t);
+  updatePlayerVisual(dt);
   if(screen!=='playing')return;
   // bubbles / wake / surface foam
   bubbleTimer-=dt;splashTimer-=dt;
@@ -1308,10 +1370,10 @@ function drawStartDock(cam){
   ctx.beginPath();ctx.moveTo(x+186,WATER-86);ctx.lineTo(x+195,WATER-94);ctx.lineTo(x+205,WATER-86);ctx.closePath();ctx.stroke();
   ctx.restore();
 }
-function drawFallbackShark(h,t){
+function drawFallbackShark(h,t,mobile){
   const bw=158,bh=42;
   ctx.fillStyle=h.accent;ctx.strokeStyle='#14110c';ctx.lineWidth=2.6;
-  const wag=Math.sin(t*9)*10;
+  const wag=Math.sin((player&&typeof player.swimPhase==='number'?player.swimPhase:0))*(mobile?5:10);
   ctx.beginPath();
   ctx.moveTo(bw/2,0);
   ctx.bezierCurveTo(bw*0.28,-bh*0.52,-bw*0.22,-bh*0.58,-bw*0.34,-bh*0.18+wag*0.3);
@@ -1345,25 +1407,24 @@ function drawPlayer(t,cam){
   const boxW=heroId==='ren'?164:156;
   const boxH=loaded?boxW*img.naturalHeight/img.naturalWidth:44;
   const spdF=clamp(Math.hypot(player.vx,player.vy)/360,0.4,2.2);
-  const targetPitch=clamp(player.vy*0.00055,-0.36,0.42)+(player.airborne?-player.vx*0.00004:0);
-  player.pitch+=(targetPitch-player.pitch)*0.12;
-  const mobile=typeof lastCssW!=='undefined'&&typeof lastCssH!=='undefined'&&((lastCssW<=640&&lastCssW<lastCssH)||(lastCssH<=500&&lastCssW>lastCssH&&typeof document!=='undefined'&&document.body&&document.body.classList&&document.body.classList.contains('in-game')));
+  const mobile=isMobileVisual();
+  const vpMobile=isViewportMobile();
   ctx.save();
   ctx.translate(x,y);ctx.rotate(player.pitch);
-  ctx.scale(mobile?1.20:1,mobile?1.20:1);
+  ctx.scale(vpMobile?1.20:1,vpMobile?1.20:1);
   const blink=player.invuln>0&&player.dashTimer<=0&&Math.floor(t*13)%2===0;
-  ctx.globalAlpha=mobile&&typeof elapsed!=='undefined'&&elapsed<1.2?1:(blink?(mobile?0.75:0.42):1);
+  ctx.globalAlpha=vpMobile&&typeof elapsed!=='undefined'&&elapsed<1.2?1:(blink?(vpMobile?0.75:0.42):1);
   if(loaded){
     const n=14,iw=img.naturalWidth,ih=img.naturalHeight,sw=iw/n,dw=boxW/n+1.6;
-    const tNow=t*9*spdF;
+    const phase=typeof player.swimPhase==='number'?player.swimPhase:0;
     for(let i=0;i<n;i++){
       const u=i/(n-1); // 0 = tail (left), 1 = head (right)
       const amp=(1-u)*(1-u);
-      const oy=Math.sin(tNow-u*4.4)*(1.5+8*amp)*spdF;
+      const oy=Math.sin(phase-u*4.4)*((mobile?0.6:1.5)+(mobile?4.2:8)*amp)*spdF;
       ctx.drawImage(img,i*sw,0,sw+1,ih,-boxW/2+i*(boxW/n),-boxH/2+oy,dw,boxH);
     }
   }else{
-    drawFallbackShark(h,t);
+    drawFallbackShark(h,t,mobile);
   }
   ctx.restore();
 }
@@ -1390,7 +1451,8 @@ function drawScanFx(cam,t){
 function render(t){
   ctx.setTransform(renderScale,0,0,renderScale,0,0);
   const pal=route.meta.pal;
-  const shx=shake?(Math.random()-0.5)*shake:0,shy=shake?(Math.random()-0.5)*shake:0;
+  const noShake=shakeSuppressed();
+  const shx=!noShake&&shake?(Math.random()-0.5)*shake:0,shy=!noShake&&shake?(Math.random()-0.5)*shake:0;
   ctx.translate(shx,shy);
   const worldImg=worldImgs[route.id];
   const worldLoaded=imgLoaded(worldImg);
@@ -1868,7 +1930,7 @@ function frame(ts){
     // menu attract drift over the preview route
     const span=Math.max(1,route.length-viewWidth);
     camX=(Math.sin(t*0.045)*0.5+0.5)*span*0.85;
-    if(player){player.x=camX+clamp(viewWidth*0.30,120,330);player.y=WATER+128+Math.sin(t*1.3)*16;player.vx=140;player.vy=Math.cos(t*1.3)*40;player.pitch=Math.cos(t*1.3)*0.06;}
+    if(player){player.x=camX+clamp(viewWidth*0.30,120,330);player.y=WATER+128+Math.sin(t*1.3)*16;player.vx=140;player.vy=Math.cos(t*1.3)*40;updatePlayerVisual(dt);}
     updateParticles(dt*0.4);
   }
   render(t);
