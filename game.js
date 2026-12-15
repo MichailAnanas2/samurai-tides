@@ -145,14 +145,22 @@ function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 // so no tiled/stacked sprite can ever read as a debug overlay.
 
 /* ---------- audio (created only after first interaction; preloaded Audio elements) ---------- */
-let sounds=null,music=null;
+let sounds=null,music=null,musicFallbackUsed=false;
 function ensureAudio(){
   if(sounds)return;
   sounds={};
   ['splash','dash','scan','pickup','bump','win','click'].forEach(n=>{
     const a=new Audio('assets/'+n+'.wav'+ASSET_V);a.preload='auto';a.volume=settings.muted?0:settings.volume/100;sounds[n]=a;
   });
-  music=new Audio('assets/tides-score.mp3'+ASSET_V);music.preload='none';music.loop=true;music.volume=musicVolume();
+  music=new Audio('assets/tides-song-ja.mp3?v=11');music.preload='none';music.loop=true;music.volume=musicVolume();
+  music.addEventListener('error',()=>{
+    if(musicFallbackUsed)return;
+    musicFallbackUsed=true;
+    music.src='assets/tides-score.mp3?v=2';
+    if(document.hidden||screen!=='playing'||settings.muted||settings.volume<=0)return;
+    music.volume=musicVolume();
+    try{const p=music.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+  });
 }
 function musicVolume(){return settings.muted?0:0.22*(settings.volume/100);}
 function applySettingsToAudio(){if(!sounds)return;const v=settings.muted?0:settings.volume/100;for(const k in sounds)sounds[k].volume=v;if(music)music.volume=musicVolume();}
