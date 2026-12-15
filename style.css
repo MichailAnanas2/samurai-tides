@@ -381,3 +381,106 @@ body.touch #abilityBtn .ability-key{display:none}
   body.in-game #abilityBtn{width:var(--l-ability);height:var(--l-ability);right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:13px}
   body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
 }
+
+/* --- v5 defaults: portrait hero art and pager navigation stay hidden outside phone portrait --- */
+.home-hero{display:none}
+.pager-nav{display:none}
+.fs-btn svg{display:block}
+#fsNotice{position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:60;background:rgba(22,18,11,.94);border:2px solid rgba(255,209,102,.8);color:#ffeec2;border-radius:12px;padding:10px 16px;font-weight:800;font-size:14px;line-height:1.4;text-align:center;width:min(430px,calc(100% - 24px));box-shadow:0 10px 28px rgba(0,0,0,.5)}
+
+/* --- v5: mobile portrait title — complete cover art as its own hero, ink UI below --- */
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-home:not(.hidden)) #screen-home{
+    display:flex;flex-direction:column;
+    background:
+      radial-gradient(ellipse 72% 38% at 16% 6%,rgba(233,168,58,.12),transparent 60%),
+      radial-gradient(ellipse 56% 30% at 90% 20%,rgba(33,76,82,.38),transparent 65%),
+      radial-gradient(ellipse 84% 46% at 50% 110%,rgba(22,50,56,.5),transparent 70%),
+      linear-gradient(180deg,#241b11 0%,#171310 48%,#101613 100%);
+  }
+  body:has(#screen-home:not(.hidden)) .home-veil{display:none}
+  body:has(#screen-home:not(.hidden)) .home-hero{
+    display:block;flex:0 0 auto;width:100%;box-sizing:border-box;
+    padding:max(12px,env(safe-area-inset-top)) 12px 0 max(12px,env(safe-area-inset-left));
+    padding-right:max(12px,env(safe-area-inset-right));
+  }
+  .home-hero img{display:block;width:100%;height:auto;max-height:min(38dvh,330px);object-fit:contain;margin:0 auto}
+  body:has(#screen-home:not(.hidden)) .home-panel{
+    flex:1 0 auto;height:auto;min-height:0;width:100%;justify-content:flex-start;
+    padding:16px max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    background:transparent;border-top:1px solid rgba(243,229,195,.14);
+  }
+  body:has(#screen-home:not(.hidden)) .home-panel .menu-col{width:min(340px,100%)}
+}
+
+/* --- v5: phone portrait pickers — one card at a time, pagers, swipe, page-turn --- */
+@media (orientation:portrait) and (max-width:640px){
+  .pager-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+  .pager-btn{width:48px;height:48px;min-width:48px;min-height:48px;border-radius:50%;border:2px solid rgba(243,229,195,.7);background:linear-gradient(180deg,#5a4426,#352712);color:#ffe9bb;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+  .pager-btn:active{transform:translateY(2px)}
+  .pager-count{font-weight:900;font-size:15px;color:#ffe9bb;font-variant-numeric:tabular-nums;letter-spacing:.06em;text-align:center}
+  #screen-select .cards{display:block;position:relative;perspective:950px;touch-action:pan-y;margin-top:10px}
+  #screen-select .cards .card{display:none;width:100%}
+  #screen-select .cards .card.pager-active{display:flex}
+  #screen-select .card-img{height:clamp(104px,20dvh,160px)}
+  #screen-select .card-img img{object-fit:contain;background:#274b4f}
+  #screen-select .route-card{min-height:0}
+  #screen-select .route-card .desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #screen-select .cards.turn-next .card.pager-active{animation:pageTurnNext .38s ease-out}
+  #screen-select .cards.turn-prev .card.pager-active{animation:pageTurnPrev .38s ease-out}
+  #screen-select .cards.turn-next::after,#screen-select .cards.turn-prev::after{content:"";position:absolute;top:4px;bottom:4px;width:44%;pointer-events:none;z-index:3;animation:creaseFade .38s ease-out}
+  #screen-select .cards.turn-next::after{left:0;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(0,0,0,.34) 72%,transparent)}
+  #screen-select .cards.turn-prev::after{right:0;background:linear-gradient(270deg,rgba(255,255,255,.14),rgba(0,0,0,.34) 72%,transparent)}
+}
+@keyframes pageTurnNext{0%{transform:perspective(950px) rotateY(-34deg);transform-origin:left center;opacity:.35;box-shadow:-18px 0 34px rgba(0,0,0,.45)}100%{transform:perspective(950px) rotateY(0deg);transform-origin:left center;opacity:1}}
+@keyframes pageTurnPrev{0%{transform:perspective(950px) rotateY(34deg);transform-origin:right center;opacity:.35;box-shadow:18px 0 34px rgba(0,0,0,.45)}100%{transform:perspective(950px) rotateY(0deg);transform-origin:right center;opacity:1}}
+@keyframes creaseFade{0%{opacity:1}100%{opacity:0}}
+
+/* --- v5: short landscape selection stays 3-up and scrollable to the start button --- */
+@media (orientation:landscape) and (max-height:480px){
+  #screen-select .sheet{overflow-y:auto}
+  #screen-select .pager-nav{display:none}
+}
+
+/* --- v5: portrait gameplay — canvas fills the space between HUD and a compact deck --- */
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #stage{
+    --p-hud-h:clamp(48px,7dvh,54px);
+    --p-deck-h:clamp(92px,15dvh,105px);
+    --p-joy:calc(var(--p-deck-h) - 14px);
+    --p-ability:calc(var(--p-deck-h) - 24px);
+    grid-template-rows:var(--p-hud-h) minmax(0,1fr) var(--p-deck-h);
+    grid-template-areas:"hud" "game" "deck";
+  }
+  body.in-game #game{width:100%;height:100%;min-height:0;aspect-ratio:auto;justify-self:stretch;align-self:stretch;box-shadow:none}
+  body.in-game #hintToast,body.in-game #goalToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #fullscreenBtnGame{width:44px;height:44px;min-width:44px;min-height:44px}
+}
+
+/* --- v5: short wide phone landscape — fill the viewport, corner controls in safe margins --- */
+@media (orientation:landscape) and (max-height:500px){
+  body.in-game #stage{left:0;top:0;transform:none;width:100vw;width:100dvw;height:100vh;height:100dvh;background:linear-gradient(180deg,#174047,#0e272d)}
+  body.in-game #hud{padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));gap:8px;align-items:flex-start}
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.8)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:8px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .heart{width:18px;height:16px}
+  body.in-game .hud-center{width:min(300px,34vw);min-width:132px}
+  body.in-game .route-line{font-size:11.5px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-labels{display:none}
+  body.in-game .timer{font-size:15px}
+  body.in-game #fullscreenBtnGame,body.in-game #pauseBtn{width:40px;height:40px;min-width:40px;min-height:40px}
+  body.in-game #goalToast,body.in-game #hintToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #joystick{width:clamp(76px,24dvh,96px);height:clamp(76px,24dvh,96px);left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{width:clamp(76px,22dvh,90px);height:clamp(76px,22dvh,90px);right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:13px}
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+}
+
+/* --- <=420px portrait HUD: hearts/tally stacked in one content-width chip (<=86x~35px, fits 48px HUD) --- */
+@media (orientation:portrait) and (max-width:420px){
+  body.in-game #hud .panel-chip.hud-left{flex:0 0 auto;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;padding:3px 5px;max-width:86px}
+  body.in-game #hud .hearts{justify-content:center;gap:1px;flex:0 0 auto}
+  body.in-game #hud .tally{justify-content:center;line-height:1;flex:0 0 auto}
+}

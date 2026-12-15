@@ -6,7 +6,7 @@
 <title>Самураи прилива</title>
 <meta name="description" content="Довезите сигнальный фонарь до маяка через затопленный средневековый японский город.">
 <link rel="icon" href="assets/genzo.webp" type="image/webp">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="stage">
@@ -37,6 +37,7 @@
     </div>
     <div class="hud-right panel-chip">
       <div class="timer" id="timerText">00:00</div>
+      <button type="button" id="fullscreenBtnGame" class="icon-btn fs-btn" aria-label="Полноэкранный режим" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       <button type="button" id="pauseBtn" class="icon-btn" aria-label="Пауза">❚❚</button>
     </div>
   </div>
@@ -46,6 +47,7 @@
   <div id="announcer" class="sr-only" aria-live="polite"></div>
 
   <div id="portraitHint" role="note">Поверните горизонтально — удобнее</div>
+  <div id="fsNotice" class="hidden" role="status">Для полноэкранного режима откройте страницу в браузере целиком или добавьте её на главный экран.</div>
 
   <!-- Touch controls -->
   <div id="touchControls" class="hidden">
@@ -64,6 +66,7 @@
 
   <!-- HOME -->
   <section id="screen-home" class="screen">
+    <div class="home-hero"><img src="assets/cover.webp" alt="Акула с всадником-самураем плывёт по затопленному городу к маяку"></div>
     <div class="home-veil" aria-hidden="true"></div>
     <div class="home-panel">
       <p class="eyebrow">Затопленный город ждёт сигнальный фонарь</p>
@@ -73,6 +76,7 @@
         <button type="button" class="btn btn-primary btn-big" id="playBtn">Играть</button>
         <button type="button" class="btn btn-big" id="helpBtn">Как играть</button>
         <button type="button" class="btn btn-big" id="settingsBtn">Настройки</button>
+        <button type="button" class="btn btn-big" id="fullscreenBtn" aria-label="Полноэкранный режим" aria-pressed="false">Во весь экран</button>
       </nav>
       <p class="home-foot">Три героя · три маршрута · маяк в конце каждого пути</p>
     </div>
@@ -87,6 +91,12 @@
           <p class="sheet-sub">Все герои и маршруты доступны сразу. <span class="hint-desktop">Способность — на Пробел или кнопкой справа.</span><span class="hint-touch">Способность — кнопкой справа.</span></p>
         </div>
         <button type="button" class="btn btn-small" id="selectBackBtn">Назад</button>
+      </div>
+
+      <div class="pager-nav" aria-label="Листалка героев">
+        <button type="button" class="pager-btn" id="heroPrevBtn" aria-label="Предыдущий герой">‹</button>
+        <span class="pager-count" id="heroPagerCount" aria-live="polite">1 / 3</span>
+        <button type="button" class="pager-btn" id="heroNextBtn" aria-label="Следующий герой">›</button>
       </div>
 
       <div class="cards heroes" role="group" aria-label="Герои">
@@ -117,6 +127,12 @@
             <span class="stats"><span>Скорость <i style="--v:100%"></i></span><span>Манёвр <i style="--v:40%"></i></span><span>Прыжок <i style="--v:95%"></i></span></span>
           </span>
         </button>
+      </div>
+
+      <div class="pager-nav" aria-label="Листалка маршрутов">
+        <button type="button" class="pager-btn" id="routePrevBtn" aria-label="Предыдущий маршрут">‹</button>
+        <span class="pager-count" id="routePagerCount" aria-live="polite">1 / 3</span>
+        <button type="button" class="pager-btn" id="routeNextBtn" aria-label="Следующий маршрут">›</button>
       </div>
 
       <div class="cards routes" role="group" aria-label="Маршруты">
@@ -151,7 +167,7 @@
       <div class="help-grid">
         <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальный фонарь до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
         <div><h3>Компьютер</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — движение с инерцией.<br><kbd>Пробел</kbd> — способность героя.<br><kbd>Esc</kbd> — пауза.</p></div>
-        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Пауза — кнопка ❚❚ сверху справа. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
+        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Пауза — кнопка ❚❚ сверху справа, а кнопка со стрелками рядом — полноэкранный режим. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
         <div><h3>Герои</h3><p><strong>Гэндзо</strong> — рывок: неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — сонар: открывает ближайшие тайники и проходы в водорослях.<br><strong>Рэн</strong> — прыжок: у поверхности эффектно вылетает из воды, не теряя хода.</p></div>
         <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Способность не обязательна: каждый маршрут проходим и без неё. Мурена и медуза патрулируют воду: перед броском или пульсом они коротко вспыхивают предупреждающим кольцом — успейте уйти выше или ниже, без лишнего риска.</p></div>
         <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает фонарь.</p></div>
@@ -204,6 +220,6 @@
     </div>
   </section>
 </div>
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
