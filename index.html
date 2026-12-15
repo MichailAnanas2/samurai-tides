@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Самураи прилива</title>
+<meta name="description" content="Донесите сигнальное пламя до маяка через затопленный средневековый японский город.">
+<link rel="icon" href="assets/genzo.webp" type="image/webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" role="img" aria-label="Игровой мир: акула с всадником плывёт по затопленному городу к маяку справа"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden" aria-hidden="false">
+    <div class="hud-left panel-chip">
+      <div class="hearts" id="hearts" aria-label="Здоровье">
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart" id="heart4"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+      </div>
+      <div class="tally"><span class="talisman-icon" aria-hidden="true"></span><span id="talismanCount">0 / 0</span></div>
+      <div class="hero-name" id="hudHero">Гэндзо</div>
+    </div>
+    <div class="hud-center panel-chip">
+      <div class="route-line"><span id="routeNameHud">Затопленная деревня</span></div>
+      <div class="progress-track" id="progressTrack" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
+        <div class="progress-tick" style="left:33%"></div>
+        <div class="progress-tick" style="left:66%"></div>
+        <div class="progress-beacon" aria-hidden="true"></div>
+      </div>
+      <div class="progress-labels"><span>Старт</span><span>Маяк</span></div>
+    </div>
+    <div class="hud-right panel-chip">
+      <div class="timer" id="timerText">00:00</div>
+      <button type="button" id="pauseBtn" class="icon-btn" aria-label="Пауза">❚❚</button>
+    </div>
+  </div>
+
+  <div id="goalToast" class="hidden" role="status">Донесите сигнальное пламя до маяка справа</div>
+  <div id="hintToast" class="hidden">WASD или стрелки — движение · Пробел — способность · Esc — пауза</div>
+  <div id="announcer" class="sr-only" aria-live="polite"></div>
+
+  <div id="portraitHint" role="note">Поверните телефон горизонтально — так удобнее плыть</div>
+
+  <!-- Touch controls -->
+  <div id="touchControls" class="hidden">
+    <div id="joystick" aria-label="Виртуальный джойстик движения">
+      <div id="joystickKnob"></div>
+    </div>
+    <button type="button" id="abilityBtn" aria-label="Способность героя">
+      <span id="abilityLabel">Рывок</span>
+      <span class="ability-key">Пробел</span>
+      <span id="abilityCooldown"></span>
+    </button>
+  </div>
+  <button type="button" id="abilityBtnDesktop" class="hidden" aria-label="Способность героя">
+    <span id="abilityLabelDesktop">Рывок</span><span class="ability-key">Пробел</span>
+    <span id="abilityCooldownDesktop" class="cd-fill"></span>
+  </button>
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen">
+    <div class="home-veil" aria-hidden="true"></div>
+    <div class="home-panel">
+      <p class="eyebrow">Затопленный город ждёт сигнального огня</p>
+      <h1>Самураи<br>прилива</h1>
+      <p class="home-lead">Скачите на акуле по крышам и рифам, собирайте талисманы и донесите пламя до маяка.</p>
+      <nav class="menu-col" aria-label="Главное меню">
+        <button type="button" class="btn btn-primary btn-big" id="playBtn">Играть</button>
+        <button type="button" class="btn btn-big" id="helpBtn">Как играть</button>
+        <button type="button" class="btn btn-big" id="settingsBtn">Настройки</button>
+      </nav>
+      <p class="home-foot">Три героя · три маршрута · маяк в конце каждого пути</p>
+    </div>
+  </section>
+
+  <!-- SELECT -->
+  <section id="screen-select" class="screen hidden" aria-labelledby="selectTitle">
+    <div class="sheet sheet-wide">
+      <div class="sheet-head">
+        <div>
+          <h2 id="selectTitle">Выберите самурая и маршрут</h2>
+          <p class="sheet-sub">Все герои и маршруты доступны сразу. Способность — на Пробел или кнопкой справа.</p>
+        </div>
+        <button type="button" class="btn btn-small" id="selectBackBtn">Назад</button>
+      </div>
+
+      <div class="cards heroes" role="group" aria-label="Герои">
+        <button type="button" class="card hero-card selected" data-hero="genzo" aria-pressed="true">
+          <span class="card-img"><img src="assets/genzo.webp" alt="Гэндзо на большой белой акуле"></span>
+          <span class="card-body">
+            <strong>Гэндзо</strong><em>Большая белая акула</em>
+            <span class="ability-name">Рывок сквозь дерево</span>
+            <span class="desc">Неуязвим во время рывка и ломает одну деревянную баррикаду за рывок. Самый прочный: 4 сердца.</span>
+            <span class="stats"><span>Скорость <i style="--v:55%"></i></span><span>Манёвр <i style="--v:60%"></i></span><span>Рывок <i style="--v:85%"></i></span></span>
+          </span>
+        </button>
+        <button type="button" class="card hero-card" data-hero="aya" aria-pressed="false">
+          <span class="card-img"><img src="assets/aya.webp" alt="Ая на акуле-молоте"></span>
+          <span class="card-body">
+            <strong>Ая</strong><em>Акула-молот</em>
+            <span class="ability-name">Сонар</span>
+            <span class="desc">Посылает волну сонара: расположенные рядом тайники с талисманами и проходы в водорослях открываются и становятся доступными.</span>
+            <span class="stats"><span>Скорость <i style="--v:70%"></i></span><span>Манёвр <i style="--v:95%"></i></span><span>Сонар <i style="--v:90%"></i></span></span>
+          </span>
+        </button>
+        <button type="button" class="card hero-card" data-hero="ren" aria-pressed="false">
+          <span class="card-img"><img src="assets/ren.webp" alt="Рэн на акуле мако"></span>
+          <span class="card-body">
+            <strong>Рэн</strong><em>Акула мако</em>
+            <span class="ability-name">Сильный прыжок у поверхности</span>
+            <span class="desc">Самая быстрая, но поворачивает тяжелее. У поверхности совершает дальний прыжок, сохраняя ход вперёд.</span>
+            <span class="stats"><span>Скорость <i style="--v:100%"></i></span><span>Манёвр <i style="--v:40%"></i></span><span>Прыжок <i style="--v:95%"></i></span></span>
+          </span>
+        </button>
+      </div>
+
+      <div class="cards routes" role="group" aria-label="Маршруты">
+        <button type="button" class="card route-card selected" data-route="village" aria-pressed="true">
+          <span class="card-body"><strong>Затопленная деревня</strong>
+          <span class="desc">Спокойная вода, деревянные баррикады и широкие проходы между домами. Хороший первый путь.</span>
+          <span class="best" id="best-village">Рекорд: —</span></span>
+        </button>
+        <button type="button" class="card route-card" data-route="reef" aria-pressed="false">
+          <span class="card-body"><strong>Риф фонарей</strong>
+          <span class="desc">Тесное чередование коралловых столбов, восходящие течения и тайники Ая за водорослями.</span>
+          <span class="best" id="best-reef">Рекорд: —</span></span>
+        </button>
+        <button type="button" class="card route-card" data-route="storm" aria-pressed="false">
+          <span class="card-body"><strong>Штормовой пролив</strong>
+          <span class="desc">Длинный и ветреный: качающиеся обломки, нисходящие потоки и резкие волны у поверхности.</span>
+          <span class="best" id="best-storm">Рекорд: —</span></span>
+        </button>
+      </div>
+
+      <div class="sheet-foot">
+        <p id="selectSummary">Гэндзо · Затопленная деревня</p>
+        <button type="button" class="btn btn-primary btn-big" id="startBtn">В путь — к маяку</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section id="screen-help" class="screen hidden" aria-labelledby="helpTitle">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="helpTitle">Как играть</h2><button type="button" class="btn btn-small" data-back>Назад</button></div>
+      <div class="help-grid">
+        <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальное пламя до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
+        <div><h3>Компьютер</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — движение с инерцией.<br><kbd>Пробел</kbd> — способность героя.<br><kbd>Esc</kbd> — пауза.</p></div>
+        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
+        <div><h3>Герои</h3><p><strong>Гэндзо</strong> — рывок: неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — сонар: открывает ближайшие тайники и проходы в водорослях.<br><strong>Рэн</strong> — прыжок: у поверхности эффектно вылетает из воды, не теряя хода.</p></div>
+        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Пробел не обязателен: каждый маршрут проходим и без способности.</p></div>
+        <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает пламя.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen hidden overlay-dim" aria-labelledby="settingsTitle">
+    <div class="sheet sheet-narrow">
+      <div class="sheet-head"><h2 id="settingsTitle">Настройки</h2><button type="button" class="btn btn-small" id="settingsBackBtn">Готово</button></div>
+      <label class="field" for="volumeRange"><span>Громкость звуков</span><strong id="volumeValue">80%</strong></label>
+      <input type="range" id="volumeRange" min="0" max="100" step="1" value="80">
+      <label class="check-field"><input type="checkbox" id="muteCheck"> <span>Выключить звук</span></label>
+      <p class="note">Настройка сохраняется на этом устройстве. Звуки включаются после первого нажатия или касания.</p>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="screen-pause" class="screen hidden overlay-dim" aria-labelledby="pauseTitle">
+    <div class="sheet sheet-narrow center-sheet">
+      <h2 id="pauseTitle">Пауза</h2>
+      <p class="sheet-sub" id="pauseInfo">Пламя ждёт. Вода — тоже.</p>
+      <div class="menu-col">
+        <button type="button" class="btn btn-primary btn-big" id="resumeBtn">Продолжить</button>
+        <button type="button" class="btn btn-big" id="restartBtn">Заново</button>
+        <button type="button" class="btn btn-big" id="pauseSettingsBtn">Настройки</button>
+        <button type="button" class="btn btn-big" id="pauseMenuBtn">В главное меню</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="screen hidden overlay-dim" aria-labelledby="endTitle">
+    <div class="sheet sheet-narrow center-sheet">
+      <p class="eyebrow" id="endEyebrow">Маяк зажжён</p>
+      <h2 id="endTitle">Сигнал дошёл</h2>
+      <p id="endText">Талисманы собраны, пламя доставлено.</p>
+      <div class="result-box" id="resultBox">
+        <div><span>Время</span><strong id="resTime">00:00</strong></div>
+        <div><span>Талисманы</span><strong id="resTalismans">0</strong></div>
+        <div><span>Очки</span><strong id="resScore">0</strong></div>
+        <div><span>Рекорд маршрута</span><strong id="resBest">—</strong></div>
+      </div>
+      <div class="menu-col">
+        <button type="button" class="btn btn-primary btn-big" id="nextBtn">Следующий маршрут</button>
+        <button type="button" class="btn btn-big" id="replayBtn">Пройти ещё раз</button>
+        <button type="button" class="btn btn-big" id="endMenuBtn">В главное меню</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
