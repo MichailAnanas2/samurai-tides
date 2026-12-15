@@ -269,3 +269,115 @@ body.touch #abilityBtn .ability-key{display:none}
 @media (max-width:760px){
   .cargo-label{font-size:10px}
 }
+
+/* --- v4: portrait play — full-viewport stage, isolated 16:9 canvas, HUD above / deck below ---
+   body.in-game is set for playing/paused/won/lost and for settings opened from pause,
+   so the zones below stay put (no jump) until the player returns to a menu screen. */
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #stage{
+    --p-hud-h:clamp(48px,7dvh,54px);
+    --p-hint-h:clamp(26px,4.2dvh,32px);
+    --p-rotate-h:24px;
+    --p-deck-h:clamp(136px,24dvh,182px);
+    --p-joy:clamp(84px,22vw,96px);
+    --p-ability:clamp(68px,18vw,76px);
+    left:0;top:0;transform:none;width:100%;height:100vh;height:100dvh;
+    display:grid;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:var(--p-hud-h) minmax(var(--p-hint-h),auto) minmax(0,1fr) var(--p-rotate-h) var(--p-deck-h);
+    grid-template-areas:"hud" "hint" "game" "rotate" "deck";
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background:linear-gradient(180deg,#174047 0%,#12333a 52%,#0e272d 100%);
+    overflow:hidden;box-shadow:none;
+  }
+  body.in-game #game{
+    grid-area:game;position:relative;inset:auto;display:block!important;
+    width:min(100%,max(240px,calc((100dvh - var(--p-hud-h) - 52px - var(--p-rotate-h) - var(--p-deck-h)) * 16 / 9)));
+    max-width:100%;max-height:100%;aspect-ratio:16/9;height:auto;
+    justify-self:center;align-self:center;background:#c9a86a;
+    box-shadow:0 10px 28px rgba(0,0,0,.28),0 0 0 1px rgba(243,229,195,.14);
+  }
+  body.in-game #hud{
+    grid-area:hud;position:relative;inset:auto;width:100%;height:100%;min-height:0;
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:2px 8px;pointer-events:none;
+  }
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.84);border-color:rgba(243,229,195,.42)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:5px;min-width:0;padding:4px 6px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .hearts{gap:1px;flex:0 0 auto}
+  body.in-game .heart{width:15px;height:13px;flex:0 0 auto}
+  body.in-game .tally{font-size:11px;gap:3px;flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+  body.in-game .talisman-icon{width:11px;height:11px;flex:0 0 auto}
+  body.in-game .hud-center{flex:1 1 auto;width:auto;min-width:54px;max-width:176px;text-align:center}
+  body.in-game .route-line{font-size:11px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-tick{top:-2px;height:10px}
+  body.in-game .progress-labels{display:none}
+  body.in-game .hud-right{gap:5px;flex:0 0 auto}
+  body.in-game .timer{font-size:15px}
+  body.in-game #pauseBtn{width:44px;height:44px;min-width:44px;min-height:44px;font-size:13px}
+  body.in-game #goalToast{display:none!important}
+  body.in-game #hintToast{
+    grid-area:hint;position:relative;left:auto;top:auto;bottom:auto;transform:none;width:auto;
+    justify-self:center;align-self:center;max-width:calc(100% - 20px);margin:0;
+    padding:5px 11px;font-size:11.5px;line-height:1.25;font-weight:700;white-space:normal;text-align:center;
+    background:rgba(13,31,36,.88);border:1px solid rgba(255,209,102,.48);color:#ffeec2;border-radius:999px;
+  }
+  body.in-game #portraitHint{
+    grid-area:rotate;position:relative;left:auto;top:auto;transform:none;width:auto;z-index:2;
+    justify-self:center;align-self:center;max-width:calc(100% - 24px);
+    background:rgba(13,31,36,.9);border:1px solid rgba(243,229,195,.35);color:#d9e8dc;
+    border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  }
+  body.in-game #portraitHint{display:none!important}
+  body.playing #portraitHint{display:block!important}
+  body.in-game #touchControls{
+    grid-area:deck;position:relative;inset:auto;width:100%;height:100%;pointer-events:none;background:transparent;
+  }
+  body.in-game #joystick{
+    left:max(18px,env(safe-area-inset-left));bottom:calc((var(--p-deck-h) - var(--p-joy)) / 2);
+    width:var(--p-joy);height:var(--p-joy);
+  }
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{
+    right:max(18px,env(safe-area-inset-right));bottom:calc((var(--p-deck-h) - var(--p-ability)) / 2);
+    width:var(--p-ability);height:var(--p-ability);font-size:clamp(12px,3.2vw,14px);
+  }
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+  body.in-game #announcer{top:0;left:0}
+  /* Pause / results / settings-from-pause overlay the same zones; the stage itself does not move. */
+  body.in-game #screen-settings:not(.hidden){display:flex!important;align-items:center;justify-content:center;padding:14px;overflow:hidden}
+  body.in-game #screen-settings:not(.hidden) .sheet{width:min(430px,94%)!important;min-height:0!important;max-height:94%;margin:0!important;border-radius:18px;overflow:auto;padding:18px 20px}
+  body.in-game #screen-pause:not(.hidden) .sheet,body.in-game #screen-end:not(.hidden) .sheet{max-height:calc(100% - 8px)}
+}
+
+/* --- v4: short landscape play — compact HUD in safe margins, corner controls, no toasts --- */
+@media (orientation:landscape) and (max-height:430px){
+  body{background:#10282d}
+  body.in-game #stage{
+    --l-joy:clamp(76px,24vh,96px);--l-joy:clamp(76px,24dvh,96px);
+    --l-ability:clamp(76px,22vh,88px);--l-ability:clamp(76px,22dvh,88px);
+    width:min(100vw,177.78dvh);height:min(100dvh,56.25vw);
+    background:linear-gradient(180deg,#174047,#0e272d);
+  }
+  body.in-game #hud{
+    padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+    gap:8px;align-items:flex-start;
+  }
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.8)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:8px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .heart{width:18px;height:16px}
+  body.in-game .hud-center{width:min(300px,34vw);min-width:132px}
+  body.in-game .route-line{font-size:11.5px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-labels{display:none}
+  body.in-game .timer{font-size:15px}
+  body.in-game #pauseBtn{width:36px;height:36px}
+  body.in-game #goalToast,body.in-game #hintToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #joystick{width:var(--l-joy);height:var(--l-joy);left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{width:var(--l-ability);height:var(--l-ability);right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:13px}
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+}

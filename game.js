@@ -269,7 +269,8 @@ function joyUpdate(e){
   let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
   const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
   joyVec={x:dx,y:dy};
-  knobEl.style.transform='translate(-50%,-50%) translate('+(dx*36)+'px,'+(dy*36)+'px)';
+  const travel=Math.max(10,(r.width-knobEl.offsetWidth)/2-2);
+  knobEl.style.transform='translate(-50%,-50%) translate('+(dx*travel)+'px,'+(dy*travel)+'px)';
 }
 joyEl.addEventListener('pointerdown',e=>{ensureAudio();if(e.pointerType!=='mouse')document.body.classList.add('touch');joyId=e.pointerId;try{joyEl.setPointerCapture(e.pointerId);}catch(err){}joyUpdate(e);e.preventDefault();});
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyUpdate(e);});
@@ -1142,9 +1143,11 @@ function showScreen(name){
   screen=name;
   for(const k in screens)$(screens[k]).classList.add('hidden');
   if(screens[name])$(screens[name]).classList.remove('hidden');
-  const inGame=(name==='playing'||name==='paused'||name==='won'||name==='lost');
+  const inGame=(name==='playing'||name==='paused'||name==='won'||name==='lost'||(name==='settings'&&settingsReturn==='paused'));
   $('hud').classList.toggle('hidden',!inGame);
   document.body.classList.toggle('playing',name==='playing');
+  document.body.classList.toggle('in-game',inGame);
+  resize();
   setControlsVisible(name==='playing');
   if(name!=='playing')pauseMusic();
   if(name==='playing')updateHUD(true);
@@ -1171,7 +1174,7 @@ function startGame(){
   ensureAudio();previewMode=false;
   route=buildRoute(routeId);
   respawn={x:150,y:WATER+120};
-  resetPlayer();elapsed=0;clearInputs();
+  resetPlayer();camX=clamp(player.x-W*0.38,0,Math.max(0,route.length-W));elapsed=0;clearInputs();
   showScreen('playing');playMusic();
   const tok=++startToken;
   const hint=$('hintToast'),goal=$('goalToast');
@@ -1299,12 +1302,14 @@ $('muteCheck').addEventListener('change',e=>{ensureAudio();settings.muted=e.targ
 
 /* ---------- resize ---------- */
 function resize(){
-  const r=stage.getBoundingClientRect();
+  let r=canvas.getBoundingClientRect();
+  if(r.width<16||r.height<16){const s=stage.getBoundingClientRect();const w=Math.min(s.width,s.height*16/9);r={width:w,height:w*9/16};}
   const dpr=clamp(window.devicePixelRatio||1,1,2);
   canvas.width=Math.max(2,Math.round(r.width*dpr));
   canvas.height=Math.max(2,Math.round(r.height*dpr));
 }
 window.addEventListener('resize',resize);
+window.addEventListener('orientationchange',()=>requestAnimationFrame(resize));
 
 /* ---------- main loop ---------- */
 let lastTs=performance.now();
