@@ -44,9 +44,8 @@ kbd{display:inline-block;min-width:1.8em;text-align:center;padding:.1em .4em;mar
 .eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--gold);margin:0 0 8px}
 .note{color:#d8c69c;font-size:13.5px;line-height:1.5}
 
-/* Home / cover */
-#screen-home{background:#3a2c1c url("assets/cover.webp") center center/cover no-repeat}
-.home-veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,14,13,.88) 0%,rgba(10,14,13,.72) 34%,rgba(10,14,13,.25) 58%,rgba(10,14,13,0) 78%),linear-gradient(0deg,rgba(8,10,9,.55),rgba(8,10,9,0) 45%)}
+/* Home / cover — v6: geisha art is the seamless menu background itself (no framed hero image) */
+#screen-home{background:linear-gradient(90deg,rgba(10,14,13,.86) 0%,rgba(10,14,13,.72) 36%,rgba(10,14,13,.30) 60%,rgba(10,14,13,0) 80%),linear-gradient(0deg,rgba(8,10,9,.50),rgba(8,10,9,0) 46%),url("assets/geisha-cover.webp?v=6") center center / cover no-repeat #171310;border:0}
 .home-panel{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:min(480px,58%);padding:24px 28px 24px 4.5%}
 .home-panel h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(38px,7.2vmin,76px);line-height:.98;margin:0 0 12px;color:#ffedbe;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 26px rgba(233,168,58,.25)}
 .home-lead{font-size:clamp(14px,1.9vmin,18px);line-height:1.5;color:#f6e8c6;margin:0 0 20px;max-width:38ch;text-shadow:0 1px 3px rgba(0,0,0,.8)}
@@ -217,8 +216,6 @@ input[type=range]{height:44px}
   body:has(#screen-select:not(.hidden)) #game{display:none}
   #screen-home,#screen-help,#screen-select,#screen-settings{overflow-y:auto;overscroll-behavior:contain}
   #screen-settings{display:block;padding:0}
-  #screen-home{background-position:68% center}
-  .home-veil{background:linear-gradient(0deg,rgba(8,10,9,.84) 0%,rgba(8,10,9,.42) 44%,rgba(8,10,9,.06) 68%),linear-gradient(90deg,rgba(10,14,13,.35),rgba(10,14,13,0) 62%)}
   .home-panel{min-height:100%;height:auto;width:100%;justify-content:flex-end;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
   .home-panel .eyebrow{text-shadow:0 1px 3px #000}
   .home-lead{display:block}
@@ -382,33 +379,22 @@ body.touch #abilityBtn .ability-key{display:none}
   body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
 }
 
-/* --- v5 defaults: portrait hero art and pager navigation stay hidden outside phone portrait --- */
-.home-hero{display:none}
+/* --- v5 defaults: pager navigation stays hidden outside phone portrait --- */
 .pager-nav{display:none}
 .fs-btn svg{display:block}
 #fsNotice{position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:60;background:rgba(22,18,11,.94);border:2px solid rgba(255,209,102,.8);color:#ffeec2;border-radius:12px;padding:10px 16px;font-weight:800;font-size:14px;line-height:1.4;text-align:center;width:min(430px,calc(100% - 24px));box-shadow:0 10px 28px rgba(0,0,0,.5)}
 
-/* --- v5: mobile portrait title — complete cover art as its own hero, ink UI below --- */
+/* --- v6: phone portrait title — complete 16:9 art full-width as the menu background, fading into the dark UI --- */
 @media (orientation:portrait) and (max-width:900px){
   body:has(#screen-home:not(.hidden)) #screen-home{
-    display:flex;flex-direction:column;
     background:
-      radial-gradient(ellipse 72% 38% at 16% 6%,rgba(233,168,58,.12),transparent 60%),
-      radial-gradient(ellipse 56% 30% at 90% 20%,rgba(33,76,82,.38),transparent 65%),
-      radial-gradient(ellipse 84% 46% at 50% 110%,rgba(22,50,56,.5),transparent 70%),
-      linear-gradient(180deg,#241b11 0%,#171310 48%,#101613 100%);
+      linear-gradient(180deg,rgba(23,19,16,0) 0,rgba(23,19,16,0) 46vw,rgba(19,27,23,.52) 52vw,#171310 calc(56.25vw - 2px)) center top / 100% 100% no-repeat,
+      url("assets/geisha-cover.webp?v=6") center top / 100% auto no-repeat #171310;
   }
-  body:has(#screen-home:not(.hidden)) .home-veil{display:none}
-  body:has(#screen-home:not(.hidden)) .home-hero{
-    display:block;flex:0 0 auto;width:100%;box-sizing:border-box;
-    padding:max(12px,env(safe-area-inset-top)) 12px 0 max(12px,env(safe-area-inset-left));
-    padding-right:max(12px,env(safe-area-inset-right));
-  }
-  .home-hero img{display:block;width:100%;height:auto;max-height:min(38dvh,330px);object-fit:contain;margin:0 auto}
   body:has(#screen-home:not(.hidden)) .home-panel{
-    flex:1 0 auto;height:auto;min-height:0;width:100%;justify-content:flex-start;
-    padding:16px max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
-    background:transparent;border-top:1px solid rgba(243,229,195,.14);
+    justify-content:flex-start;
+    padding:calc(max(15px,env(safe-area-inset-top)) + max(15px,56.25vw)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    background:transparent;border:0;
   }
   body:has(#screen-home:not(.hidden)) .home-panel .menu-col{width:min(340px,100%)}
 }

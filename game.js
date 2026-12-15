@@ -1,6 +1,7 @@
 'use strict';
 /* Самураи прилива — vanilla JS, no dependencies. */
 const W = 1280, H = 720, WATER = 278;
+const WALL_TOP = WATER-38;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
@@ -80,10 +81,10 @@ const worldImgs={};
 ROUTE_ORDER.forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
 const enemyImgs={};
 ['eel','jelly'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
-const propImgs={rock:new Image(),wood:new Image()};
-propImgs.rock.decoding='async';propImgs.rock.src='assets/rock-prop.webp'+ASSET_V;
-propImgs.wood.decoding='async';propImgs.wood.src='assets/wood-prop.webp'+ASSET_V;
 function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
+// v6: rock/wood raster props are intentionally not used — obstacles, walls and
+// barricades are drawn as single painted silhouettes (see stonePoints below),
+// so no tiled/stacked sprite can ever read as a debug overlay.
 
 /* ---------- audio (created only after first interaction; preloaded Audio elements) ---------- */
 let sounds=null,music=null;
@@ -137,7 +138,13 @@ function buildRoute(id){
       obstacles.push({x:x,y:endY,w:58+rnd()*16,h:H-endY+24,kind:kind});
     }
     const farLane=li===0?2:(li===2?0:(idx%2?0:2));
-    obstacles.push({x:x+205,y:lanes[farLane]-54,w:104,h:108,kind:kind});
+    if(farLane===2){ // seabed-grounded: rises from H+18, top edge unchanged so the safe lane stays open
+      const fy=lanes[farLane]-54;
+      obstacles.push({x:x+205,y:fy,w:104,h:(H+18)-fy,kind:kind});
+    }else{ // surface-attached: starts at WATER-22, near edge (lanes[farLane]+54) unchanged
+      const fy=WATER-22;
+      obstacles.push({x:x+205,y:fy,w:104,h:(lanes[farLane]+54)-fy,kind:kind});
+    }
     addTal(x-140,safeY,false);addTal(x+55,safeY-8,false);addTal(x+250,safeY+6,false);
     if(idx%3===1) debris.push({x:x+95,y:lanes[farLane],r:28,bob:10,phase:rnd()*6.28,moveAmp:id==='storm'?55:0,moveSpeed:0.7+rnd()*0.4,cx:0,cy:0});
     if(id==='storm'&&idx%2===0)currents.push({x:x-40,y:WATER+10,w:200,h:H-WATER-20,fx:0,fy:(idx%4===0?-135:150),kind:'column'});
@@ -167,6 +174,46 @@ function buildRoute(id){
   for(let i=0;i<5;i++){const t=i/4;addTal(L-780+i*130,lerp(WATER+210,WATER+42,t)+Math.sin(t*3)*14,false);}
   guide.push({x:L-620,y:WATER+150},{x:L-320,y:WATER+70},{x:L-140,y:WATER+16});
   guide.sort((a,b)=>a.x-b.x);
+  /* v6 prop clearance: independent props must never physically stack. Static
+     obstacles are nudged deterministically in x only (lanes unchanged, so the
+     safe lane / Aya gaps / Genzo & Ren lines are preserved); each debris log
+     is validated by its full swept envelope (move amplitude + bob + radius)
+     against statics and already-placed debris, falling back to deterministic
+     offsets. Debris count is always preserved. */
+  const wallRects=[];
+  walls.forEach(w=>{
+    wallRects.push({x:w.x,y:WALL_TOP,w:w.w,h:(w.mainY-w.mainH/2)-WALL_TOP});
+    wallRects.push({x:w.x,y:w.mainY+w.mainH/2,w:w.w,h:(w.shortY-w.shortH/2)-(w.mainY+w.mainH/2)});
+    wallRects.push({x:w.x,y:w.shortY+w.shortH/2,w:w.w,h:(H+10)-(w.shortY+w.shortH/2)});
+  });
+  const rectHit=(a,b,m)=>a.x-m<b.x+b.w&&a.x+a.w+m>b.x&&a.y-m<b.y+b.h&&a.y+a.h+m>b.y;
+  obstacles.forEach((o,i)=>{
+    const others=barricades.concat(wallRects,obstacles.slice(0,i));
+    if(!others.some(s=>rectHit(o,s,10)))return;
+    const ox=o.x;let fixed=false;
+    for(const dx of [36,-36,72,-72,108,-108,144,-144]){
+      o.x=ox+dx;
+      if(o.x<80||o.x+o.w>L-200)continue;
+      if(!others.some(s=>rectHit(o,s,10))&&!obstacles.slice(i+1).some(s=>rectHit(o,s,4))){fixed=true;break;}
+    }
+    if(!fixed)o.x=ox;
+  });
+  const statics=obstacles.concat(barricades,wallRects);
+  const placedDebris=[];
+  const debrisEnv=d=>({x:d.x-(d.moveAmp||0)-d.r,y:d.y-(d.bob||8)-d.r,w:2*((d.moveAmp||0)+d.r),h:2*((d.bob||8)+d.r)});
+  debris.forEach(d=>{
+    const clear=e=>!statics.some(s=>rectHit(e,s,8))&&!placedDebris.some(s=>rectHit(e,s,6));
+    if(!clear(debrisEnv(d))){
+      const ox=d.x,oy=d.y;let fixed=false;
+      for(const off of [[70,0],[-70,0],[95,0],[-95,0],[0,-75],[0,75],[80,-75],[-80,75],[60,-110],[-60,110],[0,-120],[0,120],[130,0],[-130,0]]){
+        d.x=ox+off[0];d.y=oy+off[1];
+        if(d.x<180||d.x>L-260||d.y<WATER+56||d.y>H-70)continue;
+        if(clear(debrisEnv(d))){fixed=true;break;}
+      }
+      if(!fixed){d.x=ox;d.y=oy;}
+    }
+    placedDebris.push(debrisEnv(d));
+  });
   const checkpoints=[{x:Math.round(L*0.33),y:WATER+96,active:false},{x:Math.round(L*0.66),y:WATER+96,active:false}];
   return {id:id,meta:meta,length:L,obstacles:obstacles,talismans:talismans,debris:debris,currents:currents,
     barricades:barricades,walls:walls,checkpoints:checkpoints,guide:guide,enemies:buildEnemies(id),
@@ -335,23 +382,134 @@ function triggerAbility(){
   }
 }
 
-/* ---------- collisions ---------- */
-function circleRectPush(px,py,r,rc){
-  const cx=clamp(px,rc.x,rc.x+rc.w),cy=clamp(py,rc.y,rc.y+rc.h);
-  let dx=px-cx,dy=py-cy;const d2=dx*dx+dy*dy;
-  if(d2>=r*r)return null;
-  if(d2<0.0001){ // centre inside: push out along smallest penetration side
-    const left=px-rc.x,right=rc.x+rc.w-px,top=py-rc.y,bottom=rc.y+rc.h-py;
-    const m=Math.min(left,right,top,bottom);
-    if(m===left)return{x:-1,y:0,depth:left+r,trueD:true};
-    if(m===right)return{x:1,y:0,depth:right+r,trueD:true};
-    if(m===top)return{x:0,y:-1,depth:top+r,trueD:true};
-    return{x:0,y:1,depth:bottom+r,trueD:true};
+/* ---------- collisions ----------
+   v6: ONE shared silhouette source for renderer + collision. Normalized
+   polygon points are generated deterministically from a rect's own
+   coordinates (same points whether built for drawing or for collision,
+   cached in a single slot on persistent rects), and every point lies inside
+   the rect's original AABB — silhouettes may be narrower than the old boxes,
+   never bigger, so safe lanes can only stay the same or open up. */
+function stoneSeed(rect){return Math.round(rect.x*0.731+rect.y*1.317+rect.w*0.37+rect.h*0.19);}
+function makeStonePoints(mode,seed){
+  const j=(i,amp)=>(hash(seed*0.913+i*2.17)-0.5)*amp;
+  const c=(v,a,b)=>clamp(v,a,b);
+  if(mode==='down'){ // anchored at the top, broad mass tapering to a broken tip at the bottom
+    return [
+      [c(0.10+j(1,0.10),0.02,0.28),0],[c(0.90+j(2,0.10),0.72,0.98),0],
+      [c(0.97+j(3,0.08),0.82,1),0.16],[c(0.88+j(4,0.10),0.72,0.99),0.34],
+      [c(0.94+j(5,0.08),0.78,1),0.52],[c(0.81+j(6,0.10),0.66,0.95),0.70],
+      [c(0.69+j(7,0.08),0.55,0.85),0.86],[c(0.64+j(8,0.08),0.50,0.80),1],
+      [c(0.50+j(9,0.06),0.40,0.62),0.93],
+      [c(0.37+j(10,0.08),0.22,0.50),1],[c(0.26+j(11,0.08),0.12,0.42),0.86],
+      [c(0.15+j(12,0.10),0.02,0.34),0.70],[c(0.06+j(13,0.08),0,0.24),0.52],
+      [c(0.14+j(14,0.10),0.02,0.36),0.34],[c(0.03+j(15,0.08),0,0.22),0.16]
+    ];
   }
-  const d=Math.sqrt(d2);return{x:dx/d,y:dy/d,depth:r-d};
+  if(mode==='up'){ // anchored at the bottom, broad mass tapering to a broken tip at the top
+    return [
+      [c(0.37+j(10,0.08),0.22,0.50),0],[c(0.50+j(9,0.06),0.40,0.62),0.07],
+      [c(0.64+j(8,0.08),0.50,0.80),0],[c(0.69+j(7,0.08),0.55,0.85),0.14],
+      [c(0.81+j(6,0.10),0.66,0.95),0.30],[c(0.94+j(5,0.08),0.78,1),0.48],
+      [c(0.88+j(4,0.10),0.72,0.99),0.66],[c(0.97+j(3,0.08),0.82,1),0.84],
+      [c(0.90+j(2,0.10),0.72,0.98),1],[c(0.10+j(1,0.10),0.02,0.28),1],
+      [c(0.03+j(15,0.08),0,0.22),0.84],[c(0.14+j(14,0.10),0.02,0.36),0.66],
+      [c(0.06+j(13,0.08),0,0.24),0.48],[c(0.15+j(12,0.10),0.02,0.34),0.30],
+      [c(0.26+j(11,0.08),0.12,0.42),0.14]
+    ];
+  }
+  if(mode==='both'){ // a wall piece between two gaps: tapered broken tips at both ends
+    return [
+      [c(0.38+j(1,0.08),0.24,0.52),0],[c(0.52+j(2,0.06),0.42,0.64),0.07],
+      [c(0.63+j(3,0.08),0.50,0.78),0],[c(0.80+j(4,0.10),0.64,0.94),0.18],
+      [c(0.95+j(5,0.08),0.80,1),0.42],[c(0.88+j(6,0.10),0.72,0.99),0.62],
+      [c(0.78+j(7,0.08),0.62,0.92),0.82],[c(0.64+j(8,0.08),0.50,0.80),1],
+      [c(0.50+j(9,0.06),0.40,0.62),0.93],[c(0.37+j(10,0.08),0.22,0.50),1],
+      [c(0.20+j(11,0.08),0.06,0.36),0.84],[c(0.06+j(12,0.08),0,0.24),0.62],
+      [c(0.12+j(13,0.08),0.02,0.30),0.40],[c(0.22+j(14,0.08),0.08,0.38),0.18]
+    ];
+  }
+  // 'float': a short standalone boulder — apex top, broad middle, flattened base
+  return [
+    [c(0.24+j(1,0.08),0.10,0.38),0.03],[c(0.44+j(2,0.08),0.30,0.58),0],
+    [c(0.68+j(3,0.08),0.54,0.82),0.05],[c(0.92+j(4,0.08),0.78,1),0.26],
+    [c(0.99+j(5,0.05),0.88,1),0.50],[c(0.88+j(6,0.08),0.72,0.99),0.74],
+    [c(0.74+j(7,0.08),0.58,0.88),1],[c(0.50+j(8,0.06),0.38,0.62),0.96],
+    [c(0.26+j(9,0.08),0.12,0.42),1],[c(0.12+j(10,0.08),0.01,0.28),0.74],
+    [c(0.01+j(11,0.05),0,0.14),0.50],[c(0.08+j(12,0.08),0,0.24),0.26]
+  ];
+}
+function stonePoints(rect,mode,seed){
+  const key=rect.x+'|'+rect.y+'|'+rect.w+'|'+rect.h+'|'+mode+'|'+seed;
+  if(rect._stoneKey===key&&rect._stonePts)return rect._stonePts;
+  const pts=makeStonePoints(mode,seed);
+  rect._stoneKey=key;rect._stonePts=pts;return pts;
+}
+function obstacleMode(o){
+  if(o.y+o.h>=H-8)return 'up';
+  if(o.y<WATER-8)return 'down';
+  return 'float';
+}
+function wallMode(s){
+  if(s.y<=WALL_TOP)return 'down';
+  if(s.y+s.h>=H+5)return 'up';
+  return 'both';
+}
+/* Barricades share the same treatment: one irregular broken-plank outline,
+   used identically by the painter and by collision. */
+function barricadePoints(b){
+  const key='plank|'+b.x+'|'+b.y+'|'+b.w+'|'+b.h;
+  if(b._stoneKey===key&&b._stonePts)return b._stonePts;
+  const seed=Math.round(b.x*0.731+b.y*1.317);
+  const j=(i,amp)=>(hash(seed*0.913+i*2.17)-0.5)*amp;
+  const c=(v,a,bb)=>clamp(v,a,bb);
+  const pts=[
+    [c(0.10+j(1,0.06),0.02,0.22),0.07],[c(0.26+j(2,0.06),0.16,0.38),0.01],
+    [c(0.40+j(3,0.06),0.30,0.52),0.09],[c(0.56+j(4,0.06),0.46,0.68),0.03],
+    [c(0.70+j(5,0.06),0.60,0.82),0.10],[c(0.86+j(6,0.06),0.76,0.96),0.02],
+    [c(0.96+j(7,0.05),0.86,1),0.08],[c(0.99+j(8,0.05),0.88,1),0.30],
+    [c(0.93+j(9,0.06),0.80,1),0.55],[c(1.00+j(10,0.04),0.90,1),0.80],
+    [c(0.92+j(11,0.06),0.80,1),1],[c(0.12+j(12,0.06),0.02,0.24),1],
+    [c(0.01+j(13,0.05),0,0.14),0.80],[c(0.07+j(14,0.06),0,0.20),0.52],
+    [c(0.01+j(15,0.05),0,0.14),0.28]
+  ];
+  b._stoneKey=key;b._stonePts=pts;return pts;
+}
+function pointInPolygon(px,py,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i].x,yi=pts[i].y,xj=pts[j].x,yj=pts[j].y;
+    if(((yi>py)!==(yj>py))&&(px<(xj-xi)*(py-yi)/(yj-yi)+xi))inside=!inside;
+  }
+  return inside;
+}
+/* Fast AABB early-out first (rect bounds expanded by r); only then build the
+   shared polygon and test circle vs polygon: nearest edge for outside hits,
+   ray-cast inside test with the nearest edge's outward normal for hits from
+   within. Polygon winding is clockwise on screen, so (dy,-dx) points outward. */
+function circlePolyPush(px,py,r,rect,ptsSource){
+  if(px<rect.x-r||px>rect.x+rect.w+r||py<rect.y-r||py>rect.y+rect.h+r)return null;
+  const norm=typeof ptsSource==='function'?ptsSource():ptsSource;
+  const pts=norm.map(p=>({x:rect.x+p[0]*rect.w,y:rect.y+p[1]*rect.h}));
+  let bestD2=Infinity,bestX=0,bestY=0,bestNx=0,bestNy=1;
+  for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    const ex=b.x-a.x,ey=b.y-a.y,len2=ex*ex+ey*ey;
+    const tt=len2>0?clamp(((px-a.x)*ex+(py-a.y)*ey)/len2,0,1):0;
+    const cx=a.x+ex*tt,cy=a.y+ey*tt;
+    const d2=dist2(px,py,cx,cy);
+    if(d2<bestD2){
+      bestD2=d2;bestX=cx;bestY=cy;
+      const len=Math.sqrt(len2)||1;bestNx=ey/len;bestNy=-ex/len;
+    }
+  }
+  const d=Math.sqrt(bestD2);
+  if(pointInPolygon(px,py,pts))return{x:bestNx,y:bestNy,depth:d+r,trueD:true};
+  if(d>=r)return null;
+  if(d>0.0001)return{x:(px-bestX)/d,y:(py-bestY)/d,depth:r-d};
+  return{x:bestNx,y:bestNy,depth:r};
 }
 function wallSegments(w){
-  const segs=[];const top=36,bottom=H+10;
+  const segs=[];const top=WALL_TOP,bottom=H+10;
   const gaps=[[w.mainY-w.mainH/2,w.mainY+w.mainH/2]];
   if(w.revealed)gaps.push([w.shortY-w.shortH/2,w.shortY+w.shortH/2]);
   gaps.sort((a,b)=>a[0]-b[0]);
@@ -376,14 +534,16 @@ function debrisPos(d,t){
 function resolveCollisions(t){
   const r=30;
   route.obstacles.forEach(o=>{
-    const p=circleRectPush(player.x,player.y,r,o);
+    const mode=obstacleMode(o);
+    const p=circlePolyPush(player.x,player.y,r,o,()=>stonePoints(o,mode,stoneSeed(o)));
     if(!p)return;
     player.x+=p.x*p.depth;player.y+=p.y*p.depth;
     takeDamage(o.x+o.w/2,o.y+o.h/2);
   });
   route.walls.forEach(w=>{
     wallSegments(w).forEach(s=>{
-      const p=circleRectPush(player.x,player.y,r,s);
+      const mode=wallMode(s);
+      const p=circlePolyPush(player.x,player.y,r,s,()=>stonePoints(s,mode,stoneSeed(s)));
       if(!p)return;
       player.x+=p.x*p.depth;player.y+=p.y*p.depth;
       takeDamage(s.x+s.w/2,s.y+s.h/2);
@@ -391,7 +551,7 @@ function resolveCollisions(t){
   });
   route.barricades.forEach(b=>{
     if(b.broken)return;
-    const p=circleRectPush(player.x,player.y,r,b);
+    const p=circlePolyPush(player.x,player.y,r,b,()=>barricadePoints(b));
     if(!p)return;
     if(player.dashTimer>0){
       b.broken=true;player.breaks++;
@@ -403,10 +563,19 @@ function resolveCollisions(t){
   });
   route.debris.forEach(d=>{
     debrisPos(d,t);
-    const dd=Math.hypot(player.x-d.cx,player.y-d.cy);
-    if(dd<r+d.r&&dd>0.01){
-      const push=(r+d.r-dd),nx=(player.x-d.cx)/dd,ny=(player.y-d.cy)/dd;
-      player.x+=nx*push;player.y+=ny*push;
+    // driftwood log: capsule collision matching the drawn log (same angle/length/thickness as drawDebris)
+    const ang=Math.sin(d.phase)*0.22,halfLen=d.r*0.95,logR=11;
+    const ux=Math.cos(ang),uy=Math.sin(ang);
+    const ax=d.cx-ux*halfLen,ay=d.cy-uy*halfLen,bx=d.cx+ux*halfLen,by=d.cy+uy*halfLen;
+    const ex=bx-ax,ey=by-ay,len2=ex*ex+ey*ey;
+    const tt=len2>0?clamp(((player.x-ax)*ex+(player.y-ay)*ey)/len2,0,1):0;
+    const cx=ax+ex*tt,cy=ay+ey*tt;
+    let dx=player.x-cx,dy=player.y-cy;const dd=Math.hypot(dx,dy);
+    if(dd<r+logR){
+      if(dd<0.01){dx=-uy;dy=ux;}
+      else{dx/=dd;dy/=dd;}
+      const push=r+logR-dd;
+      player.x+=dx*push;player.y+=dy*push;
       takeDamage(d.cx,d.cy);
     }
   });
@@ -607,13 +776,8 @@ function drawBranch(x,y,len,flip,phase){
    Assets are 1920x1080 (16:9) cross-sections split in-file at y=278/720.
    Each band is drawn full-width at tileW=W (same 16:9, no squash) and tiled
    with LEFT-RIGHT reflected repeat; the in-file split lands exactly on WATER.
-   Ground art is non-collision: collision remains the separate route rectangles. */
-function drawPropTexture(img,x,y,w,h){
-  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
-  const tileH=Math.max(8,w*img.naturalHeight/img.naturalWidth);
-  for(let ty=y;ty<y+h;ty+=tileH)ctx.drawImage(img,x,ty,w,tileH);
-  ctx.restore();
-}
+   Ground art is non-collision scenery; obstacles/walls/barricades collide as
+   the very stone/plank silhouettes painted over it (stonePoints/barricadePoints). */
 function drawParallaxBand(img,cam,factor,destY,srcY,srcH,destH){
   const tileW=W,shifted=cam*factor,tile0=Math.floor(shifted/tileW),off=shifted-tile0*tileW;
   const tiles=Math.ceil(viewWidth/tileW)+2;
@@ -653,86 +817,209 @@ function drawWater(t,cam,overArt){
     if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
   ctx.stroke();
 }
-function drawGuide(cam){
-  ctx.save();ctx.strokeStyle='rgba(255,232,170,.20)';ctx.lineWidth=2;ctx.setLineDash([9,15]);
-  ctx.beginPath();
-  route.guide.forEach((p,i)=>{const x=p.x-cam,y=p.y;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
-  ctx.stroke();ctx.restore();
-}
+/* v6: no guide line and no current arrows/boundaries in normal play. Currents
+   still push the player; visually they are only faint suspended motes and
+   tiny bubbles drifting with the flow. */
 function drawCurrents(cam,t){
+  const wrap=(v,span)=>((v%span)+span)%span;
   route.currents.forEach(c=>{
     const x=c.x-cam;if(x+c.w<0||x>viewWidth)return;
     ctx.save();
-    ctx.strokeStyle=c.fx<0?'rgba(150,210,180,.30)':(c.fy<0?'rgba(190,235,225,.34)':'rgba(255,205,140,.30)');
-    ctx.lineWidth=1.7;
-    for(let i=0;i<5;i++){
-      const yy=c.y+((i*(c.h/5)+((t*46)%(c.h/5)))%c.h);
-      ctx.beginPath();
-      if(c.fy!==0){const xx=x+((i*167)%Math.max(40,c.w));const dir=c.fy>0?1:-1;
-        ctx.moveTo(xx,yy);ctx.lineTo(xx-10,yy-dir*16);ctx.moveTo(xx,yy);ctx.lineTo(xx+10,yy-dir*16);}
-      else{const dir=c.fx>0?1:-1;const xx=x+(((t*60*(dir>0?1:-1)+i*173)%(c.w+60))+c.w+60)%(c.w+60)-30;
-        ctx.moveTo(xx,yy+14);ctx.lineTo(xx+dir*16,yy+22);ctx.moveTo(xx,yy+14);ctx.lineTo(xx+dir*16,yy+6);}
-      ctx.stroke();
+    const vertical=c.fy!==0;
+    const dirx=vertical?0:(c.fx<0?-1:1),diry=vertical?(c.fy<0?-1:1):0;
+    ctx.fillStyle=c.fx<0||c.fy<0?'#bfe8dc':'#ffe3b0';
+    for(let i=0;i<16;i++){
+      const s1=hash(c.x*0.37+i*7.91),s2=hash(c.y*1.13+i*3.77);
+      let px,py;
+      if(vertical){
+        py=c.y+wrap(i*(c.h/16)+t*46*diry,c.h+40)-20;
+        px=x+18+s1*Math.max(10,c.w-36);
+      }else{
+        px=x+wrap(i*173+t*58*dirx,c.w+60)-30;
+        py=c.y+12+s2*Math.max(10,c.h-24);
+      }
+      const a=0.10+0.16*hash(i*5.3+c.x);
+      ctx.globalAlpha=a;
+      ctx.beginPath();ctx.arc(px,py,1.1+s2*1.6,0,6.29);ctx.fill();
+      if(i%5===0){
+        ctx.globalAlpha=a*0.85;ctx.strokeStyle='#dff6ee';ctx.lineWidth=1;
+        ctx.beginPath();ctx.arc(px+6,py-4,2.6,0,6.29);ctx.stroke();
+      }
     }
-    if(c.kind==='slow'){for(let i=0;i<3;i++)drawSeaweed(x+60+i*(c.w/3),c.y+c.h-6,0.9,i*2.1,'rgba(74,132,98,.5)');}
     ctx.restore();
   });
 }
-function drawObstacle(o,screenX){
-  const x=screenX;
-  ctx.save();
-  if(imgLoaded(propImgs.rock)){ // texture the exact collision AABB, nothing drawn outside it
-    drawPropTexture(propImgs.rock,x,o.y,o.w,o.h);
-    ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.6;ctx.strokeRect(x,o.y,o.w,o.h);
-    ctx.restore();return;
-  }
-  ctx.fillStyle=o.kind==='coral'?'#6d4a38':'#5b5348';
-  ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.6;
-  const jag=Math.floor(o.h/46);
+function tracePolyPath(x,y,w,h,pts){
   ctx.beginPath();
-  ctx.moveTo(x,o.y);
-  for(let i=0;i<=jag;i++)ctx.lineTo(x+((i%2)?o.w+7:-4),o.y+o.h*i/Math.max(1,jag));
-  ctx.lineTo(x+o.w,o.y+o.h);ctx.lineTo(x,o.y+o.h);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle='rgba(255,240,200,.16)';
-  for(let i=0;i<Math.min(7,jag+1);i++){ctx.beginPath();ctx.arc(x+10+hash(o.x+i*3.3)* (o.w-16),o.y+16+i*(o.h/Math.max(1,jag||1))*0.8,3.2,0,6.29);ctx.fill();}
-  if(o.kind==='coral'){
-    ctx.strokeStyle='#d97b4f';ctx.lineWidth=5;ctx.lineCap='round';
-    for(let i=0;i<3;i++){const cy2=o.y+o.h*(0.35+i*0.25);ctx.beginPath();ctx.moveTo(x+o.w-4,cy2);ctx.lineTo(x+o.w+16,cy2-18);ctx.lineTo(x+o.w+24,cy2-4);ctx.stroke();}
+  for(let i=0;i<pts.length;i++){
+    const px=x+pts[i][0]*w,py=y+pts[i][1]*h;
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
   }
-  if(o.y<H-70)drawSeaweed(x+o.w/2,o.y+o.h+(o.y+o.h<H-10?4:0),0.8,o.x,route.id==='reef'?'rgba(90,150,110,.8)':'rgba(70,120,95,.75)');
+  ctx.closePath();
+}
+function safeGradient(x0,y0,x1,y1){
+  if(!ctx.createLinearGradient)return null;
+  try{const g=ctx.createLinearGradient(x0,y0,x1,y1);return g&&g.addColorStop?g:null;}catch(e){return null;}
+}
+function stoneGradient(x,y,w,h,kind){
+  const above=kind==='coral'?'#9a7a5c':'#857763';
+  const mid=kind==='coral'?'#77604e':'#6f6a5a';
+  const below=kind==='coral'?'#5f4f45':'#4e554f';
+  const g=safeGradient(x,y,x+w*0.15,y+h);
+  if(!g)return y<WATER?above:below;
+  if(y<WATER&&y+h>WATER){
+    const f=clamp((WATER-y)/h,0,1);
+    g.addColorStop(0,above);g.addColorStop(Math.max(0,f-0.04),mid);
+    g.addColorStop(Math.min(1,f+0.05),below);g.addColorStop(1,below);
+  }else if(y+h<=WATER){
+    g.addColorStop(0,above);g.addColorStop(1,mid);
+  }else{
+    g.addColorStop(0,mid);g.addColorStop(1,below);
+  }
+  return g;
+}
+/* One connected painted stone piece: gradient mass, coherent vertical facets
+   and strata seams, moss/coral merged into the rock, depth tint below the
+   waterline — all clipped to the exact collision silhouette. Head pieces
+   that hang in the air carry a broken timber frame inside the same outline
+   so they read as ruined structures grown into the scene, not floating boxes. */
+function drawStoneAt(sx,rect,mode,kind,timber){
+  const pts=stonePoints(rect,mode,stoneSeed(rect));
+  const x=sx,y=rect.y,w=rect.w,h=rect.h,seed=stoneSeed(rect);
+  if(timber&&mode==='down'){
+    // Background-only wreck dressing behind the pillar head: a ripped rail and
+    // short ribs peeking out near the waterline, total span ~1.6w. Painted
+    // before the foreground silhouette, stroke-only and low-contrast, so the
+    // pillar reads as part of a half-sunk craft with no extra collision shape.
+    const cx=x+w/2,railY=clamp(WATER-6,y+10,y+h-12),span=w*0.8;
+    ctx.save();ctx.lineCap='round';
+    ctx.strokeStyle='rgba(236,248,240,.28)';ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.ellipse(cx,WATER+3,span,5,0,0.15,Math.PI-0.15);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(cx,WATER+8,span*0.82,4,0,0.25,Math.PI-0.25);ctx.stroke();
+    ctx.strokeStyle='rgba(116,80,42,.32)';ctx.lineWidth=3.5;
+    [-0.68,-0.38,0.38,0.68].forEach((fo,i)=>{
+      const rx=cx+w*fo,ry=railY+2+(hash(seed+71+i*3.7)-0.5)*4,len=15+hash(seed+83+i*5.1)*8;
+      ctx.beginPath();ctx.moveTo(rx,ry);
+      ctx.quadraticCurveTo(rx+fo*w*0.08,ry+len*0.55,rx+fo*w*0.14,ry+len);ctx.stroke();
+    });
+    ctx.strokeStyle='rgba(132,92,48,.48)';ctx.lineWidth=5;
+    ctx.beginPath();ctx.moveTo(cx-span,railY+(hash(seed+97)-0.5)*5);
+    ctx.lineTo(cx-w*0.30,railY+3);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx+w*0.30,railY+3);
+    ctx.lineTo(cx+span,railY+(hash(seed+103)-0.5)*5);ctx.stroke();
+    ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(cx-span,railY);ctx.lineTo(cx-span,railY-7-hash(seed+109)*4);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(cx+span,railY);ctx.lineTo(cx+span,railY-6-hash(seed+113)*4);ctx.stroke();
+    ctx.restore();
+  }
+  ctx.save();
+  tracePolyPath(x,y,w,h,pts);
+  ctx.fillStyle=stoneGradient(x,y,w,h,kind);ctx.fill();
+  ctx.save();tracePolyPath(x,y,w,h,pts);ctx.clip();
+  const facet=(list,fill)=>{ctx.fillStyle=fill;ctx.beginPath();list.forEach((p,i)=>{const px=x+p[0]*w,py=y+p[1]*h;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});ctx.closePath();ctx.fill();};
+  facet([[0,0],[0.40,0],[0.31,0.42],[0.43,0.72],[0.30,1],[0,1]],'rgba(255,240,200,.13)');
+  facet([[1,0],[0.68,0],[0.76,0.38],[0.66,0.70],[0.78,1],[1,1]],'rgba(10,14,12,.20)');
+  ctx.strokeStyle='rgba(20,18,14,.26)';ctx.lineWidth=2;ctx.lineCap='round';
+  [0.36,0.63].forEach((fx,fi)=>{
+    ctx.beginPath();
+    for(let k=0;k<=5;k++){
+      const vx=x+w*(fx+(hash(seed+fi*31+k*7.3)-0.5)*0.14),vy=y+h*(k/5);
+      if(k===0)ctx.moveTo(vx,vy);else ctx.lineTo(vx,vy);
+    }
+    ctx.stroke();
+  });
+  ctx.strokeStyle='rgba(20,18,14,.16)';ctx.lineWidth=1.6;
+  for(let i=0;i<3;i++){
+    const vy=y+h*(0.24+i*0.26+hash(seed+i*3.3)*0.08),vx=x+w*(0.36+(hash(seed+i*9.1)-0.5)*0.1);
+    ctx.beginPath();ctx.moveTo(vx,vy);ctx.lineTo(vx+w*(0.16+hash(seed+i*5.7)*0.1),vy+(hash(seed+i*4.9)-0.5)*10);ctx.stroke();
+  }
+  if(kind==='coral'){
+    ctx.strokeStyle='rgba(207,138,95,.75)';ctx.lineWidth=4;ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const bx=x+w*(0.66+hash(seed+21+i*3.1)*0.2),by=y+h*(0.32+i*0.24);
+      ctx.beginPath();ctx.moveTo(bx,by);
+      ctx.quadraticCurveTo(bx+w*0.10,by-h*0.07,bx+w*0.16,by-h*0.13);ctx.stroke();
+    }
+  }
+  ctx.fillStyle=kind==='coral'?'rgba(207,138,95,.38)':'rgba(90,130,92,.42)';
+  for(let i=0;i<4;i++){
+    const mx=x+w*(0.14+hash(seed+31+i*6.7)*0.72),my=y+h*(0.55+hash(seed+41+i*5.9)*0.38);
+    ctx.beginPath();ctx.ellipse(mx,my,5+hash(seed+i*3.9)*8,3+hash(seed+i*8.3)*4,hash(seed+i)*0.6,0,6.29);ctx.fill();
+  }
+  if(y+h>WATER){
+    const top=Math.max(y,WATER);
+    const tg=safeGradient(x,top,x,y+h);
+    if(tg){tg.addColorStop(0,'rgba(8,30,36,0)');tg.addColorStop(1,'rgba(8,30,36,.34)');ctx.fillStyle=tg;}
+    else ctx.fillStyle='rgba(8,30,36,.22)';
+    ctx.fillRect(x,top,w,y+h-top);
+  }
+  if(timber){
+    ctx.strokeStyle='rgba(74,52,28,.92)';ctx.lineCap='round';
+    const beams=[[0.07,7,[[0.04,0.46],[0.56,0.96]]],[0.16,6,[[0.18,0.82]]]];
+    beams.forEach((bm,bi)=>{
+      ctx.lineWidth=bm[1];
+      bm[2].forEach(sg=>{
+        ctx.beginPath();ctx.moveTo(x+w*sg[0],y+h*bm[0]);
+        ctx.lineTo(x+w*sg[1],y+h*bm[0]+(hash(seed+bi*7+sg[0]*10)-0.5)*6);ctx.stroke();
+      });
+    });
+    ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x+w*0.10,y+h*0.04);ctx.lineTo(x+w*0.52,y+h*0.20);ctx.stroke();
+    ctx.lineWidth=3;
+    for(let i=0;i<3;i++){
+      const sx2=x+w*(0.46+i*0.18),sy2=y+h*0.07;
+      ctx.beginPath();ctx.moveTo(sx2,sy2);ctx.lineTo(sx2+w*0.04,sy2-h*0.035);ctx.stroke();
+    }
+  }
   ctx.restore();
+  tracePolyPath(x,y,w,h,pts);
+  ctx.strokeStyle='rgba(18,16,12,.55)';ctx.lineWidth=2;ctx.stroke();
+  ctx.restore();
+}
+function drawObstacle(o,screenX){
+  const mode=obstacleMode(o);
+  drawStoneAt(screenX,o,mode,o.kind||'rock',mode==='down');
 }
 function drawBarricade(b,cam){
   if(b.broken)return;
   const x=b.x-cam;if(x<-80||x>viewWidth+80 /*off*/)return;
+  const pts=barricadePoints(b),y=b.y,w=b.w,h=b.h,seed=Math.round(b.x*0.731+b.y*1.317);
   ctx.save();
-  if(imgLoaded(propImgs.wood)){ // wood texture clipped to the exact barricade AABB
-    drawPropTexture(propImgs.wood,x,b.y,b.w,b.h);
-    ctx.strokeStyle='rgba(42,28,14,.55)';ctx.lineWidth=2;
-    for(let y=b.y+6;y<b.y+b.h-8;y+=32){ctx.beginPath();ctx.moveTo(x,y+22);ctx.lineTo(x+b.w,y+22);ctx.stroke();}
-    ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;ctx.strokeRect(x,b.y,b.w,b.h);
-    ctx.restore();return;
+  tracePolyPath(x,y,w,h,pts);
+  const wg=safeGradient(x,y,x+w,y);
+  if(wg){wg.addColorStop(0,'#8a653a');wg.addColorStop(0.55,'#755232');wg.addColorStop(1,'#6b4a29');ctx.fillStyle=wg;}
+  else ctx.fillStyle='#7c5a33';
+  ctx.fill();
+  ctx.save();tracePolyPath(x,y,w,h,pts);ctx.clip();
+  ctx.strokeStyle='rgba(42,28,14,.55)';ctx.lineWidth=2;
+  [0.33,0.66].forEach((fx,fi)=>{
+    ctx.beginPath();
+    for(let k=0;k<=5;k++){
+      const vx=x+w*(fx+(hash(seed+fi*17+k*4.3)-0.5)*0.06),vy=y+h*(k/5);
+      if(k===0)ctx.moveTo(vx,vy);else ctx.lineTo(vx,vy);
+    }
+    ctx.stroke();
+  });
+  ctx.fillStyle='rgba(60,40,20,.55)';
+  ctx.fillRect(x,y+h*0.28,w,h*0.10);ctx.fillRect(x,y+h*0.62,w,h*0.10);
+  ctx.fillStyle='rgba(255,230,180,.18)';
+  ctx.fillRect(x,y+h*0.28,w,2);ctx.fillRect(x,y+h*0.62,w,2);
+  ctx.strokeStyle='rgba(46,30,14,.35)';ctx.lineWidth=1.4;
+  for(let i=0;i<6;i++){
+    const gx=x+w*(0.12+hash(seed+i*7.7)*0.7),gy=y+h*(0.1+hash(seed+i*3.9)*0.82);
+    ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx+6+hash(seed+i*5.1)*10,gy+(hash(seed+i*2.3)-0.5)*5);ctx.stroke();
   }
-  ctx.fillStyle='#7c5a33';ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;
-  for(let y=b.y+6;y<b.y+b.h-8;y+=32){ctx.fillRect(x,y,b.w,24);ctx.strokeRect(x,y,b.w,24);}
-  ctx.strokeStyle='#543a1e';ctx.lineWidth=7;
-  ctx.beginPath();ctx.moveTo(x+3,b.y+10);ctx.lineTo(x+b.w-3,b.y+b.h-10);
-  ctx.moveTo(x+b.w-3,b.y+10);ctx.lineTo(x+3,b.y+b.h-10);ctx.stroke();
-  ctx.fillStyle='#3a2812';ctx.fillRect(x-5,b.y-8,9,b.h+16);ctx.fillRect(x+b.w-4,b.y-8,9,b.h+16);
+  ctx.fillStyle='rgba(24,16,8,.8)';
+  [0.33,0.67].forEach(fy=>{[0.16,0.5,0.84].forEach(fx=>{ctx.beginPath();ctx.arc(x+w*fx,y+h*fy,2,0,6.29);ctx.fill();});});
+  ctx.restore();
+  tracePolyPath(x,y,w,h,pts);
+  ctx.strokeStyle='rgba(32,20,10,.7)';ctx.lineWidth=2;ctx.stroke();
   ctx.restore();
 }
 function drawWall(w,cam,t){
   const x=w.x-cam;if(x<-120||x>viewWidth+120)return;
   wallSegments(w).forEach(s=>{
-    if(imgLoaded(propImgs.rock)){ // rock texture clipped to each segment AABB (gaps stay open)
-      drawPropTexture(propImgs.rock,x,s.y,w.w,s.h);
-      ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.4;ctx.strokeRect(x,s.y,w.w,s.h);
-    }else{
-      ctx.fillStyle='#5d5244';ctx.strokeStyle='rgba(18,15,10,.9)';ctx.lineWidth=2.4;
-      ctx.fillRect(x,s.y,w.w,s.h);ctx.strokeRect(x,s.y,w.w,s.h);
-      ctx.strokeStyle='rgba(25,20,14,.45)';ctx.lineWidth=1.6;
-      for(let yy=s.y+26;yy<s.y+s.h-8;yy+=30){ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(x+w.w,yy);ctx.stroke();}
-    }
+    const mode=wallMode(s);
+    drawStoneAt(x,s,mode,route.id==='reef'?'coral':'rock',mode==='down');
   });
   // kelp curtain on the shortcut gap
   const gy=w.shortY-w.shortH/2,gx=x+w.w/2;
@@ -749,12 +1036,28 @@ function drawWall(w,cam,t){
 }
 function drawDebris(d,cam){
   const x=d.cx-cam,y=d.cy;
-  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(d.phase)*0.22);
-  ctx.fillStyle='#8a6438';ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;
-  ctx.beginPath();ctx.arc(0,0,d.r,0,6.29);ctx.fill();ctx.stroke();
-  ctx.strokeStyle='#543a1e';ctx.lineWidth=4;
-  ctx.beginPath();ctx.moveTo(-d.r+3,-8);ctx.lineTo(d.r-3,-8);ctx.moveTo(-d.r+3,8);ctx.lineTo(d.r-3,8);ctx.stroke();
-  ctx.fillStyle='#b98c52';ctx.fillRect(-7,-7,14,14);
+  const ang=Math.sin(d.phase)*0.22,len=d.r*1.95,th=10.5;
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);
+  // soft contact shadow grounds the log on the water
+  ctx.fillStyle='rgba(8,20,20,.22)';
+  ctx.beginPath();ctx.ellipse(0,13,len*0.42,5,0,0,6.29);ctx.fill();
+  // tapered driftwood body (collision capsule uses this same angle/length/thickness)
+  ctx.beginPath();
+  ctx.moveTo(-len/2,-3);ctx.lineTo(-len*0.44,-th);ctx.lineTo(len*0.30,-th-1);
+  ctx.lineTo(len/2,-2);ctx.lineTo(len*0.46,3);ctx.lineTo(len*0.32,th);
+  ctx.lineTo(-len*0.34,th+1);ctx.lineTo(-len*0.48,2);ctx.closePath();
+  ctx.fillStyle='#7d5c35';ctx.strokeStyle='rgba(30,20,10,.8)';ctx.lineWidth=2;ctx.fill();ctx.stroke();
+  ctx.strokeStyle='rgba(46,30,14,.5)';ctx.lineWidth=1.6;
+  [-5,0,5].forEach(oy=>{
+    ctx.beginPath();ctx.moveTo(-len*0.40,oy);ctx.lineTo(len*0.36,oy+(hash(d.x+oy)-0.5)*3);ctx.stroke();
+  });
+  // broken branch stub + pale worn end grain
+  ctx.fillStyle='#6e4f2a';ctx.strokeStyle='rgba(30,20,10,.8)';ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.moveTo(len*0.14,-th);ctx.lineTo(len*0.24,-th-8);ctx.lineTo(len*0.30,-th+1);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(196,158,102,.9)';
+  ctx.beginPath();ctx.ellipse(-len*0.44,0,3.4,7,0,0,6.29);ctx.fill();
+  ctx.fillStyle='rgba(90,130,92,.45)';
+  ctx.beginPath();ctx.ellipse(len*0.08,th-2,9,3.4,0.2,0,6.29);ctx.fill();
   ctx.restore();
 }
 function drawEnemyTelegraph(e,x,y,t){
@@ -919,16 +1222,59 @@ function drawLighthouse(cam,t){
   ctx.restore();
 }
 function drawStartDock(cam){
-  const x=20-cam;if(x<-260||x>viewWidth)return;
+  const x=20-cam;if(x<-280||x>viewWidth+40)return;
   ctx.save();
-  ctx.fillStyle='#6e4f2c';ctx.strokeStyle='#2a1c0e';ctx.lineWidth=2.4;
-  ctx.fillRect(x,WATER-26,240,120);ctx.strokeRect(x,WATER-26,240,120);
-  ctx.fillStyle='#543a1e';for(let i=0;i<5;i++)ctx.fillRect(x+18+i*48,WATER-26,4,120);
-  ctx.fillStyle='#3a2812';ctx.fillRect(x+200,WATER-88,8,64);
-  const g=ctx.createRadialGradient(x+204,WATER-98,1,x+204,WATER-98,30);
-  g.addColorStop(0,'rgba(255,220,140,.9)');g.addColorStop(1,'rgba(255,190,90,0)');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x+204,WATER-98,30,0,6.29);ctx.fill();
-  ctx.fillStyle='#ffdf9e';ctx.fillRect(x+197,WATER-105,15,15);
+  // soft shadow settling the dock into the painted water
+  ctx.fillStyle='rgba(8,18,18,.20)';
+  ctx.beginPath();ctx.ellipse(x+108,WATER+44,118,10,0,0,6.29);ctx.fill();
+  // two tapered piles, partly submerged (darker below the waterline)
+  [x+34,x+168].forEach(px=>{
+    ctx.beginPath();
+    ctx.moveTo(px-8,WATER-12);ctx.lineTo(px+8,WATER-12);
+    ctx.lineTo(px+5,WATER+48);ctx.lineTo(px-5,WATER+48);ctx.closePath();
+    ctx.fillStyle='#5d4226';ctx.fill();
+    ctx.save();ctx.clip();
+    ctx.fillStyle='rgba(12,40,42,.45)';ctx.fillRect(px-10,WATER,20,52);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(px-8,WATER-12);ctx.lineTo(px+8,WATER-12);
+    ctx.lineTo(px+5,WATER+48);ctx.lineTo(px-5,WATER+48);ctx.closePath();
+    ctx.strokeStyle='rgba(32,20,10,.75)';ctx.lineWidth=2;ctx.stroke();
+  });
+  ctx.strokeStyle='rgba(60,40,20,.6)';ctx.lineWidth=5;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x+42,WATER+6);ctx.lineTo(x+160,WATER+30);ctx.stroke();
+  // thin deck at the waterline with a clean top plank
+  ctx.beginPath();
+  ctx.moveTo(x-6,WATER-16);ctx.lineTo(x+224,WATER-18);ctx.lineTo(x+230,WATER-6);
+  ctx.lineTo(x+216,WATER+1);ctx.lineTo(x+8,WATER+2);ctx.lineTo(x-2,WATER-5);ctx.closePath();
+  const dg=safeGradient(x,WATER-18,x,WATER+2);
+  if(dg){dg.addColorStop(0,'#9a7140');dg.addColorStop(1,'#6e4f2c');ctx.fillStyle=dg;}
+  else ctx.fillStyle='#8a6538';
+  ctx.fill();
+  ctx.strokeStyle='rgba(32,20,10,.75)';ctx.lineWidth=2;ctx.stroke();
+  ctx.strokeStyle='rgba(255,230,180,.55)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(x-4,WATER-15);ctx.lineTo(x+222,WATER-17);ctx.stroke();
+  ctx.strokeStyle='rgba(46,30,14,.5)';ctx.lineWidth=1.6;
+  for(let i=1;i<6;i++){
+    const px=x+18+i*36;
+    ctx.beginPath();ctx.moveTo(px,WATER-16);ctx.lineTo(px+2,WATER-2);ctx.stroke();
+  }
+  // lantern post with its original glowing lantern
+  ctx.strokeStyle='#4a3419';ctx.lineWidth=6;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x+204,WATER-14);ctx.lineTo(x+204,WATER-88);ctx.stroke();
+  ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(x+204,WATER-88);ctx.lineTo(x+186,WATER-88);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+204,WATER-30);ctx.lineTo(x+186,WATER-14);ctx.stroke();
+  let lg=null;
+  if(ctx.createRadialGradient){try{lg=ctx.createRadialGradient(x+196,WATER-78,1,x+196,WATER-78,30);}catch(e){lg=null;}}
+  if(lg&&lg.addColorStop){
+    lg.addColorStop(0,'rgba(255,220,140,.9)');lg.addColorStop(1,'rgba(255,190,90,0)');
+    ctx.fillStyle=lg;
+  }else ctx.fillStyle='rgba(255,220,140,.55)';
+  ctx.beginPath();ctx.arc(x+196,WATER-78,30,0,6.29);ctx.fill();
+  ctx.fillStyle='#ffdf9e';ctx.strokeStyle='#4a2c08';ctx.lineWidth=2;
+  ctx.fillRect(x+188,WATER-86,15,16);ctx.strokeRect(x+188,WATER-86,15,16);
+  ctx.beginPath();ctx.moveTo(x+186,WATER-86);ctx.lineTo(x+195,WATER-94);ctx.lineTo(x+205,WATER-86);ctx.closePath();ctx.stroke();
   ctx.restore();
 }
 function drawFallbackShark(h,t){
@@ -1044,7 +1390,6 @@ function render(t){
     const swSeg=150,s0=Math.floor(camX*0.8/swSeg)-1,swN=Math.ceil(viewWidth/swSeg)+3;
     for(let i=s0;i<s0+swN;i++){const x=i*swSeg-camX*0.8+hash(i*4.4)*70;if(x>-40&&x<viewWidth+40)drawSeaweed(x,H-12,1+hash(i)*0.5,i*1.7,'rgba(52,102,84,.55)');}
   }
-  drawGuide(camX);
   drawCurrents(camX,t);
   drawStartDock(camX);
   route.checkpoints.forEach(cp=>drawCheckpoint(cp,camX,t));
