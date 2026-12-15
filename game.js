@@ -226,6 +226,7 @@ let heroId='genzo',routeId='village';
 let route=buildRoute('village');
 let player=null,particles=[],scanFx=null,shake=0,shakePitch=0;
 let elapsed=0,camX=0,startToken=0,settingsReturn='menu',endMode='won',thudTimer=0,bubbleTimer=0,splashTimer=0,previewMode=true;
+let lastTs=0; /* frame clock; reset when play (re)starts so pauses never turn into catch-up time */
 let respawn={x:150,y:WATER+120};
 function resetPlayer(tx,ty){
   const h=HEROES[heroId];
@@ -272,8 +273,19 @@ function updateParticles(dt){
 
 /* ---------- input ---------- */
 const keys=new Set();
-let joyVec={x:0,y:0},joyId=null;
-function clearInputs(){keys.clear();joyVec={x:0,y:0};joyId=null;const k=$('joystickKnob');if(k)k.style.transform='translate(-50%,-50%)';}
+/* Touch/pen joystick (v7): logical input saturates at JOY_TOUCH_SATURATE of the
+   radius (a healthy thumb move no longer needs the rim) with a small radial
+   dead zone rescaled above it, so gentle input stays precise. The visual knob
+   keeps its old clamped travel. Mouse position and keyboard keep the old map.
+   The active pointer's type is stored from pointerdown until release. */
+const JOY_TOUCH_SATURATE=0.73;
+const JOY_TOUCH_DEADZONE=0.12;
+const TOUCH_SWIM_SPEED_FACTOR=1.12;
+const TOUCH_SWIM_RESPONSE_FACTOR=1.25;
+let joyVec={x:0,y:0},joyId=null,joyMode=null;
+function bodyIsTouch(){try{return !!(document.body&&document.body.classList&&document.body.classList.contains&&document.body.classList.contains('touch'));}catch(e){return false;}}
+function touchSteeringActive(){return joyId!==null&&(joyMode==='touch'||joyMode==='pen');}
+function clearInputs(){keys.clear();joyVec={x:0,y:0};joyId=null;joyMode=null;const k=$('joystickKnob');if(k)k.style.transform='translate(-50%,-50%)';}
 function focusedButton(e){
   let btn=(e&&e.target&&e.target.tagName==='BUTTON')?e.target:null;
   if(!btn&&document.activeElement&&document.activeElement.tagName==='BUTTON')btn=document.activeElement;
@@ -310,20 +322,31 @@ window.addEventListener('keyup',e=>{
   }
 });
 window.addEventListener('blur',()=>{clearInputs();if(screen==='playing')pauseGame();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseMusic();if(screen==='playing')pauseGame();clearInputs();}});
+document.addEventListener('visibilitychange',()=>{lastTs=performance.now();if(document.hidden){pauseMusic();if(screen==='playing')pauseGame();clearInputs();}});
 
 const joyEl=$('joystick'),knobEl=$('joystickKnob');
 function joyUpdate(e){
   const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  let dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
-  const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m;}
-  joyVec={x:dx,y:dy};
+  const dx=(e.clientX-cx)/(r.width/2),dy=(e.clientY-cy)/(r.height/2);
+  const rawM=Math.hypot(dx,dy);
+  // visual knob position: unchanged, clamped to the old full travel in every mode
+  let vx=dx,vy=dy;if(rawM>1){vx/=rawM;vy/=rawM;}
+  let lx=vx,ly=vy;
+  const mode=joyMode||e.pointerType||'';
+  if(mode==='touch'||mode==='pen'){
+    if(rawM<=JOY_TOUCH_DEADZONE){lx=0;ly=0;}
+    else{
+      const scaled=clamp((rawM-JOY_TOUCH_DEADZONE)/(JOY_TOUCH_SATURATE-JOY_TOUCH_DEADZONE),0,1);
+      lx=dx/rawM*scaled;ly=dy/rawM*scaled;
+    }
+  }
+  joyVec={x:lx,y:ly};
   const travel=Math.max(10,(r.width-knobEl.offsetWidth)/2-2);
-  knobEl.style.transform='translate(-50%,-50%) translate('+(dx*travel)+'px,'+(dy*travel)+'px)';
+  knobEl.style.transform='translate(-50%,-50%) translate('+(vx*travel)+'px,'+(vy*travel)+'px)';
 }
-joyEl.addEventListener('pointerdown',e=>{ensureAudio();if(e.pointerType!=='mouse')document.body.classList.add('touch');joyId=e.pointerId;try{joyEl.setPointerCapture(e.pointerId);}catch(err){}joyUpdate(e);e.preventDefault();});
+joyEl.addEventListener('pointerdown',e=>{ensureAudio();if(e.pointerType!=='mouse')document.body.classList.add('touch');joyId=e.pointerId;joyMode=e.pointerType||'mouse'; /* real pointer events always carry a type; touch/pen scaling applies only to those */try{joyEl.setPointerCapture(e.pointerId);}catch(err){}joyUpdate(e);e.preventDefault();});
 joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)joyUpdate(e);});
-function joyEnd(e){if(!e||e.pointerId===undefined||e.pointerId===joyId){joyId=null;joyVec={x:0,y:0};knobEl.style.transform='translate(-50%,-50%)';}}
+function joyEnd(e){if(!e||e.pointerId===undefined||e.pointerId===joyId){joyId=null;joyMode=null;joyVec={x:0,y:0};knobEl.style.transform='translate(-50%,-50%)';}}
 joyEl.addEventListener('pointerup',joyEnd);joyEl.addEventListener('pointercancel',joyEnd);joyEl.addEventListener('lostpointercapture',joyEnd);
 joyEl.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -348,7 +371,10 @@ function inputVec(){
   if(keys.has('KeyD')||keys.has('ArrowRight'))x+=1;
   if(keys.has('KeyW')||keys.has('ArrowUp'))y-=1;
   if(keys.has('KeyS')||keys.has('ArrowDown'))y+=1;
-  if(Math.abs(joyVec.x)>0.14||Math.abs(joyVec.y)>0.14){x=joyVec.x;y=joyVec.y;}
+  if(joyMode==='touch'||joyMode==='pen'){
+    // radial dead zone already applied in joyUpdate; any remaining vector counts
+    if(Math.hypot(joyVec.x,joyVec.y)>0){x=joyVec.x;y=joyVec.y;}
+  }else if(Math.abs(joyVec.x)>0.14||Math.abs(joyVec.y)>0.14){x=joyVec.x;y=joyVec.y;}
   const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}
   return {x:x,y:y};
 }
@@ -640,9 +666,14 @@ function updatePlayer(dt,t){
       player.vx+=(tvx-player.vx)*(1-Math.exp(-2.2*dt));
       if(inp.y>0.3)player.vy+=500*dt;
     }else{
-      const k=1-Math.exp(-h.response*dt);
-      player.vx+=(inp.x*h.speed-player.vx)*k;
-      player.vy+=(inp.y*h.speed*0.95-player.vy)*k;
+      // touch steering in water: +12% top speed, +25% response (both axes alike,
+      // hero order and the 0.95 vertical ratio preserved); keyboard/mouse unchanged
+      const touchSteer=touchSteeringActive();
+      const swimSpeed=h.speed*(touchSteer?TOUCH_SWIM_SPEED_FACTOR:1);
+      const swimResponse=h.response*(touchSteer?TOUCH_SWIM_RESPONSE_FACTOR:1);
+      const k=1-Math.exp(-swimResponse*dt);
+      player.vx+=(inp.x*swimSpeed-player.vx)*k;
+      player.vy+=(inp.y*swimSpeed*0.95-player.vy)*k;
     }
   }
   // currents
@@ -1499,7 +1530,7 @@ function showScreen(name){
   resize();
   setControlsVisible(name==='playing');
   if(name!=='playing')pauseMusic();
-  if(name==='playing')updateHUD(true);
+  if(name==='playing'){lastTs=performance.now();updateHUD(true);}
   if(name==='won'||name==='lost')clearInputs();
   if(name!=='playing'&&screens[name]){
     const firstFocus={menu:'playBtn',select:'startBtn',settings:'volumeRange',paused:'resumeBtn',won:'nextBtn',lost:'nextBtn'};
@@ -1785,7 +1816,8 @@ function resize(){
     else r={width:window.innerWidth||1280,height:window.innerHeight||720};
   }
   const cssW=r.width,cssH=r.height;
-  const dpr=clamp(window.devicePixelRatio||1,1,2);
+  const dprCap=bodyIsTouch()?1.6:2; /* touch GPUs render at most 1.6x; desktop stays 2x */
+  const dpr=clamp(window.devicePixelRatio||1,1,dprCap);
   const bw=Math.max(2,Math.round(cssW*dpr)),bh=Math.max(2,Math.round(cssH*dpr));
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   renderScale=canvas.height/H;
@@ -1809,15 +1841,25 @@ if(typeof ResizeObserver==='function'){
 }
 
 /* ---------- main loop ---------- */
-let lastTs=performance.now();
+const MAX_FRAME_DT=0.08; /* cap real catch-up per animation frame on slow devices */
+const MAX_PHYSICS_STEP=1/30; /* larger frames are subdivided so physics/collision never tunnel */
+lastTs=performance.now();
 function frame(ts){
   requestAnimationFrame(frame);
   const t=ts/1000;
   let dt=(ts-lastTs)/1000;lastTs=ts;
-  dt=clamp(dt,0,0.033);
+  if(document.hidden)dt=0; /* never advance while hidden; resume resets the clock too */
+  dt=clamp(dt,0,MAX_FRAME_DT);
   if(screen==='playing'&&player){
-    updatePlayer(dt,t);
-    updateParticlesAndFx(dt);
+    let remaining=dt,stepT=t-dt;
+    while(remaining>1e-9){
+      const step=Math.min(remaining,MAX_PHYSICS_STEP);
+      stepT+=step;
+      updatePlayer(step,stepT);
+      updateParticlesAndFx(step);
+      if(screen!=='playing')break;
+      remaining-=step;
+    }
     camX=clamp(lerp(camX,player.x-viewWidth*camFrac(),1-Math.exp(-5*dt)),0,maxCamX());
     updateHUD(false);
   }else if(screen==='paused'||screen==='won'||screen==='lost'||!previewMode){
