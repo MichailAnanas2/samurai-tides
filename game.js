@@ -86,16 +86,20 @@ propImgs.wood.decoding='async';propImgs.wood.src='assets/wood-prop.webp'+ASSET_V
 function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 
 /* ---------- audio (created only after first interaction; preloaded Audio elements) ---------- */
-let sounds=null;
+let sounds=null,music=null;
 function ensureAudio(){
   if(sounds)return;
   sounds={};
   ['splash','dash','scan','pickup','bump','win','click'].forEach(n=>{
-    const a=new Audio('assets/'+n+'.wav');a.preload='auto';a.volume=settings.muted?0:settings.volume/100;sounds[n]=a;
+    const a=new Audio('assets/'+n+'.wav'+ASSET_V);a.preload='auto';a.volume=settings.muted?0:settings.volume/100;sounds[n]=a;
   });
+  music=new Audio('assets/tides-score.mp3'+ASSET_V);music.preload='none';music.loop=true;music.volume=musicVolume();
 }
-function applySettingsToAudio(){if(!sounds)return;const v=settings.muted?0:settings.volume/100;for(const k in sounds)sounds[k].volume=v;}
+function musicVolume(){return settings.muted?0:0.22*(settings.volume/100);}
+function applySettingsToAudio(){if(!sounds)return;const v=settings.muted?0:settings.volume/100;for(const k in sounds)sounds[k].volume=v;if(music)music.volume=musicVolume();}
 function playSound(n){if(!sounds)return;const a=sounds[n];if(!a)return;a.volume=settings.muted?0:settings.volume/100;if(settings.muted||settings.volume<=0)return;try{a.currentTime=0;const p=a.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function playMusic(){ensureAudio();if(!music)return;music.volume=musicVolume();if(settings.muted||settings.volume<=0||document.hidden)return;try{const p=music.play();if(p&&p.catch)p.catch(()=>{});}catch(e){}}
+function pauseMusic(){if(!music)return;try{music.pause();}catch(e){}}
 document.addEventListener('pointerdown',()=>ensureAudio(),{once:true});
 document.addEventListener('keydown',()=>ensureAudio(),{once:true});
 
@@ -257,7 +261,7 @@ window.addEventListener('keyup',e=>{
   }
 });
 window.addEventListener('blur',()=>{clearInputs();if(screen==='playing')pauseGame();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){if(screen==='playing')pauseGame();clearInputs();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseMusic();if(screen==='playing')pauseGame();clearInputs();}});
 
 const joyEl=$('joystick'),knobEl=$('joystickKnob');
 function joyUpdate(e){
@@ -796,8 +800,11 @@ function drawFallbackJelly(e,t){
   ctx.strokeStyle='rgba(190,90,150,.9)';ctx.lineWidth=4;
   ctx.beginPath();ctx.moveTo(-6,10);ctx.quadraticCurveTo(-10,22,-4,30);ctx.moveTo(6,10);ctx.quadraticCurveTo(10,22,4,30);ctx.stroke();
 }
-function drawFitted(img,boxW,boxH){
-  const s=Math.min(boxW/img.naturalWidth,boxH/img.naturalHeight),dw=img.naturalWidth*s,dh=img.naturalHeight*s;
+function drawFitted(img,boxW,boxH,fitBy){
+  let dw,dh;
+  if(fitBy==='w'){dw=boxW;dh=boxW*img.naturalHeight/img.naturalWidth;}
+  else if(fitBy==='h'){dh=boxH;dw=boxH*img.naturalWidth/img.naturalHeight;}
+  else{const s=Math.min(boxW/img.naturalWidth,boxH/img.naturalHeight);dw=img.naturalWidth*s;dh=img.naturalHeight*s;}
   ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
 }
 function drawEnemy(e,cam,t){
@@ -812,13 +819,13 @@ function drawEnemy(e,cam,t){
     if(e.mode==='tele'||e.mode==='charge'){flip=e.dirX<0?-1:1;tilt=clamp(e.dirY*(flip>0?0.3:-0.3),-0.3,0.3);}
     else{const vx=Math.cos(t*e.speed+e.phase);flip=vx<0?-1:1;tilt=Math.sin(t*e.speed*2.6+e.phase*1.7)*0.06;}
     ctx.scale(flip,1);ctx.rotate(tilt);
-    if(imgLoaded(enemyImgs.eel))drawFitted(enemyImgs.eel,k.boxW,k.boxH);
+    if(imgLoaded(enemyImgs.eel))drawFitted(enemyImgs.eel,k.boxW,k.boxH,'w');
     else drawFallbackEel(e,t);
   }else{
     const inflate=e.mode==='tele'?1+Math.sin(t*16+e.phase)*0.1:(e.mode==='charge'?0.9:1+Math.sin(t*2.2+e.phase)*0.04);
     const tilt=(e.mode==='tele'||e.mode==='charge')?clamp(e.dirX*0.16,-0.16,0.16):Math.sin(t*e.speed+e.phase)*0.06;
     ctx.rotate(tilt);ctx.scale(inflate,1-(inflate-1)*0.55);
-    if(imgLoaded(enemyImgs.jelly))drawFitted(enemyImgs.jelly,k.boxW,k.boxH);
+    if(imgLoaded(enemyImgs.jelly))drawFitted(enemyImgs.jelly,k.boxW,k.boxH,'h');
     else drawFallbackJelly(e,t);
   }
   ctx.restore();
@@ -1110,7 +1117,7 @@ function refreshBestLabels(){
 function updateSelectSummary(){
   $('selectSummary').textContent=HEROES[heroId].name+' · '+ROUTE_META[routeId].name;
   $('abilityLabel').textContent=HEROES[heroId].abilityLabel;
-  $('abilityLabelDesktop').textContent=HEROES[heroId].abilityLabel+' · Пробел';
+  $('abilityLabelDesktop').textContent=HEROES[heroId].abilityLabel;
   const b=bests[routeId];
   $('selectSummary').textContent+=b?(' · рекорд '+b.score):' · рекорд пока пуст';
 }
@@ -1139,6 +1146,7 @@ function showScreen(name){
   $('hud').classList.toggle('hidden',!inGame);
   document.body.classList.toggle('playing',name==='playing');
   setControlsVisible(name==='playing');
+  if(name!=='playing')pauseMusic();
   if(name==='playing')updateHUD(true);
   if(name==='won'||name==='lost')clearInputs();
   if(name!=='playing'&&screens[name]){
@@ -1164,7 +1172,7 @@ function startGame(){
   route=buildRoute(routeId);
   respawn={x:150,y:WATER+120};
   resetPlayer();elapsed=0;clearInputs();
-  showScreen('playing');
+  showScreen('playing');playMusic();
   const tok=++startToken;
   const hint=$('hintToast'),goal=$('goalToast');
   goal.textContent='Довезите сигнальный фонарь до маяка справа';goal.classList.remove('hidden');
@@ -1181,7 +1189,7 @@ function pauseGame(){
   $('pauseInfo').textContent=route.meta.name+' · '+fmtTime(elapsed)+' · талисманов: '+player.collected;
   showScreen('paused');playSound('click');
 }
-function resumeGame(){if(screen!=='paused')return;showScreen('playing');playSound('click');}
+function resumeGame(){if(screen!=='paused')return;showScreen('playing');playMusic();playSound('click');}
 function finishGame(){
   if(screen!=='playing')return;
   playSound('win');
@@ -1231,7 +1239,7 @@ function respawnAtCheckpoint(){
   player.x=respawn.x;player.y=respawn.y;
   player.vx=120;player.vy=0;player.invuln=1.6;player.dashTimer=0;player.cooldown=0;player.airborne=false;
   camX=clamp(player.x-W*0.38,0,Math.max(0,route.length-W));
-  showScreen('playing');playSound('click');updateHUD(true);
+  showScreen('playing');playMusic();playSound('click');updateHUD(true);
 }
 
 /* ---------- wiring ---------- */
