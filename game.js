@@ -118,7 +118,8 @@ function buildEnemies(lv){
     const y=lanes[clamp(src.lane|0,0,2)]+(src.dy||0);
     return {type:src.t,x:x,y:y,amp:src.a,speed:src.s,phase:src.p,trigger:src.tr,
       kind:k,radius:k.radius,mode:'patrol',timer:0,cool:0,
-      cx:x,cy:y,anchorX:x,anchorY:y,fromX:x,fromY:y,dirX:1,dirY:0};
+      cx:x,cy:y,anchorX:x,anchorY:y,fromX:x,fromY:y,dirX:1,dirY:0,
+      facing:1,pitch:0,sampleX:null,sampleY:null,faceVX:0,faceVY:0};
   });
 }
 
@@ -131,6 +132,8 @@ const worldImgs={};
 Object.keys(THEMES).forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
 const enemyImgs={};
 ['eel','jelly','barracuda','lionfish'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
+/* ember wisp atlas: horizontal 4-frame strip (96x112 cells, base anchored) */
+const emberImg=new Image();emberImg.decoding='async';emberImg.src='assets/ember-frames.webp?v=10';
 /* harmless ambient fish (procedural fallback when a raster is unavailable) */
 const ambientImgs={};
 [['koi','assets/koi-ambient.webp'],['anchovy','assets/anchovy-ambient.webp']].forEach(pair=>{
@@ -347,7 +350,7 @@ function resetPlayer(tx,ty){
   if(!isHeroUnlocked(heroId))heroId='genzo'; /* locked heroes can be viewed, never equipped */
   const h=HEROES[heroId];
   player={x:tx||150,y:ty||WATER+120,vx:0,vy:0,hp:h.maxHp,invuln:1.2,cooldown:0,dashTimer:0,scanTimer:0,
-    pitch:0,swimPhase:0,airborne:false,collected:0,caches:0,breaks:0,thud:0,dead:false};
+    pitch:0,facing:1,swimPhase:0,airborne:false,collected:0,caches:0,breaks:0,thud:0,dead:false};
   particles=[];scanFx=null;shake=0;
 }
 resetPlayer();
@@ -371,6 +374,9 @@ function __tideState(){
     unlockedLevels:campaign.completed+1>LEVELS.length?LEVELS.length:campaign.completed+1,
     heroesUnlocked:unlockedHeroIds(),
     heroUnlocked:{genzo:isHeroUnlocked('genzo'),aya:isHeroUnlocked('aya'),ren:isHeroUnlocked('ren')},
+    facing:player?(player.facing<0?-1:1):1,playerFacing:player?(player.facing<0?-1:1):1,
+    enemyFacing:route.enemies?route.enemies.map(e=>e.facing<0?-1:1):[],
+    enemyJaw:route.enemies?route.enemies.map(e=>e.type==='barracuda'?+barracudaJawOpen(e,fxClock(performance.now()/1000)).toFixed(3):0):[],
     theme:route.theme||null,
     best:bests[routeId]?Object.assign({},bests[routeId]):null};
 }
@@ -541,7 +547,7 @@ function triggerAbility(){
     player.dashTimer=0.48;player.cooldown=h.cooldown;
     const dir=inp.x<-0.15?-1:1;
     player.vx=dir*920;player.vy=(Math.abs(inp.y)>0.15?inp.y*520:player.vy*0.25);
-    playSound('dash');burst(player.x-40,player.y,10,'#cfe6ef','drop',220);
+    playSound('dash');burst(player.x-dir*40,player.y,10,'#cfe6ef','drop',220);
     announce('Рывок Гэндзо');
   }else if(heroId==='aya'){
     player.cooldown=h.cooldown;player.scanTimer=7;
@@ -785,6 +791,27 @@ function enemyPatrolCenter(e,t){
   if(e.type==='lionfish')return {x:e.x+Math.sin(t*e.speed*0.6+e.phase)*18,y:e.y+Math.sin(t*e.speed+e.phase)*e.amp};
   return {x:e.x+Math.sin(t*e.speed*0.7+e.phase)*16,y:e.y+Math.sin(t*e.speed+e.phase)*e.amp};
 }
+/* Freeze-safe FX clock: game elapsed while in a run (frozen on pause/end),
+   wall time only for the menu preview, where the sim does not advance. */
+function fxClock(t){return previewMode?t:elapsed;}
+const ENEMY_FACE_V_MIN=2; /* px/s: hysteresis keeps the last facing near turnarounds */
+function enemyPitchMax(e){return e.type==='lionfish'?0.20:0.38;}
+function enemyPatrolVelocity(e,t){
+  if(e.type==='eel')return {x:e.amp*e.speed*Math.cos(t*e.speed+e.phase),y:9*e.speed*2.6*Math.cos(t*e.speed*2.6+e.phase*1.7)};
+  if(e.type==='barracuda')return {x:e.amp*e.speed*Math.cos(t*e.speed+e.phase),y:10*e.speed*2.2*Math.cos(t*e.speed*2.2+e.phase*1.3)};
+  if(e.type==='lionfish')return {x:18*e.speed*0.6*Math.cos(t*e.speed*0.6+e.phase),y:e.amp*e.speed*Math.cos(t*e.speed+e.phase)};
+  return {x:16*e.speed*0.7*Math.cos(t*e.speed*0.7+e.phase),y:e.amp*e.speed*Math.cos(t*e.speed+e.phase)};
+}
+/* Barracuda jaw articulation 0 (as authored) .. 1 (wide open). Patrol: a soft
+   regular cycle; telegraph: ramps wider; charge: snaps wide; return: settles
+   back into the patrol cycle (continuous at both ends). */
+function barracudaJawOpen(e,clock){
+  const patrol=clamp(0.17+0.13*Math.sin(clock*3.0+e.phase*2.1),0.03,0.32);
+  if(e.mode==='charge')return 1;
+  if(e.mode==='tele'){const p=clamp(1-e.timer/e.kind.tele,0,1);return clamp(lerp(0.28,0.82,p)+Math.sin(clock*26+e.phase)*0.03*p,0,1);}
+  if(e.mode==='return'){const p=clamp(1-e.timer/e.kind.returnDur,0,1),sm=p*p*(3-2*p);return lerp(0.95,patrol,sm);}
+  return patrol;
+}
 function enemyCenter(e,t){
   if(e.mode==='patrol'){const c=enemyPatrolCenter(e,t);e.cx=c.x;e.cy=c.y;return c;}
   return {x:e.cx,y:e.cy};
@@ -816,6 +843,29 @@ function updateEnemies(dt,t){
       if(e.timer<=0){e.mode='patrol';e.cool=e.kind.coolTime;}
     }
     const c=enemyCenter(e,t);
+    /* Committed facing/pitch from the ACTUAL centre movement this update.
+       sampleX/sampleY are snapshots written only here, so render-time
+       enemyCenter() calls (which mutate cx/cy in patrol) can never skew
+       the sample. Telegraph/charge pre-face/use the locked direction;
+       return uses its real movement (patrol-target heading when the
+       smoothstep speed is still near zero at the ends). */
+    if(e.mode==='tele'||e.mode==='charge'){
+      if(Math.abs(e.dirX)>0.08)e.facing=e.dirX<0?-1:1;
+      const tp=clamp(Math.atan2(e.dirY,Math.abs(e.dirX)+0.35),-enemyPitchMax(e),enemyPitchMax(e));
+      e.pitch+=(tp-e.pitch)*(1-Math.exp(-14*Math.max(dt,0.001)));
+      e.faceVX=e.dirX;e.faceVY=e.dirY;
+    }else if(e.sampleX!==null&&e.sampleX!==undefined&&dt>0){
+      const vx=(c.x-e.sampleX)/dt,vy=(c.y-e.sampleY)/dt;
+      e.faceVX=vx;e.faceVY=vy;
+      if(Math.abs(vx)>ENEMY_FACE_V_MIN)e.facing=vx<0?-1:1;
+      else if(e.mode==='return'){
+        const tc=enemyPatrolCenter(e,t);
+        if(Math.abs(tc.x-c.x)>6)e.facing=tc.x<c.x?-1:1;
+      }
+      const tp=clamp(Math.atan2(vy,Math.abs(vx)+30),-enemyPitchMax(e),enemyPitchMax(e));
+      e.pitch+=(tp-e.pitch)*(1-Math.exp(-10*Math.max(dt,0.001)));
+    }
+    e.sampleX=c.x;e.sampleY=c.y;
     const rr=30+e.radius; // modest contact circle; takeDamage/invulnerability handles the single hit
     if(dist2(player.x,player.y,c.x,c.y)<rr*rr)takeDamage(c.x,c.y);
   });
@@ -827,6 +877,10 @@ function updatePlayerVisual(dt){
   if(typeof player.swimPhase!=='number'||!isFinite(player.swimPhase))player.swimPhase=0;
   const spdF=clamp(Math.hypot(player.vx,player.vy)/360,0.4,2.2);
   player.swimPhase=(player.swimPhase+dt*9*spdF)%(Math.PI*2);
+  /* facing: signed vx past a dead-zone decides; slow/vertical drift keeps it */
+  if(player.vx>24)player.facing=1;
+  else if(player.vx<-24)player.facing=-1;
+  else if(player.facing!==1&&player.facing!==-1)player.facing=1;
   const mobile=isMobileVisual();
   let targetPitch=player.vy*0.00055+(player.airborne?-player.vx*0.00004:0);
   targetPitch=clamp(targetPitch,mobile?-0.18:-0.36,mobile?0.22:0.42);
@@ -885,15 +939,16 @@ function updatePlayer(dt,t){
   // bubbles / wake / surface foam
   bubbleTimer-=dt;splashTimer-=dt;
   const spd=Math.hypot(player.vx,player.vy);
+  const pFace=player.facing<0?-1:1; /* wake/bubbles trail behind the nose */
   if(!player.airborne&&player.y>WATER+24&&bubbleTimer<=0&&spd>90){
     bubbleTimer=0.09;
-    spawnP({x:player.x-58,y:player.y+(Math.random()-0.5)*16,vx:-70-Math.random()*60,vy:-24-Math.random()*36,life:0.8,max:0.8,size:1.6+Math.random()*2.6,color:'#cfeee8',type:'bubble'});
+    spawnP({x:player.x-pFace*58,y:player.y+(Math.random()-0.5)*16,vx:-pFace*(70+Math.random()*60),vy:-24-Math.random()*36,life:0.8,max:0.8,size:1.6+Math.random()*2.6,color:'#cfeee8',type:'bubble'});
   }
   if(Math.abs(player.y-WATER)<46&&spd>140&&splashTimer<=0){
     splashTimer=0.14;
-    spawnP({x:player.x-52,y:WATER+3,vx:-90-Math.random()*80,vy:-20-Math.random()*40,life:0.55,max:0.55,size:2+Math.random()*2.4,color:'#e6f4ec',type:'drop'});
+    spawnP({x:player.x-pFace*52,y:WATER+3,vx:-pFace*(90+Math.random()*80),vy:-20-Math.random()*40,life:0.55,max:0.55,size:2+Math.random()*2.4,color:'#e6f4ec',type:'drop'});
   }
-  if(player.dashTimer>0)spawnP({x:player.x-60,y:player.y+(Math.random()-0.5)*26,vx:-260,vy:(Math.random()-0.5)*60,life:0.34,max:0.34,size:3.4,color:'#ffe2ae',type:'spark'});
+  if(player.dashTimer>0)spawnP({x:player.x-pFace*60,y:player.y+(Math.random()-0.5)*26,vx:-pFace*260,vy:(Math.random()-0.5)*60,life:0.34,max:0.34,size:3.4,color:'#ffe2ae',type:'spark'});
   // talismans
   route.talismans.forEach(tl=>{
     if(tl.taken)return;
@@ -1404,12 +1459,18 @@ function drawFallbackBarracuda(e,t){
   ctx.fillStyle='rgba(36,52,58,.8)';ctx.fillRect(-52,-3,108,4); // lateral stripe
   ctx.fillStyle='#eef6f2';ctx.beginPath();ctx.arc(56,-3,4.6,0,6.29);ctx.fill();
   ctx.fillStyle='#10181c';ctx.beginPath();ctx.arc(57,-3,2.3,0,6.29);ctx.fill();
-  if(e.mode==='tele'){ // open jaw + teeth: readable fast-dash warning inside the dashed ring
-    ctx.fillStyle='#7a2e22';ctx.beginPath();
-    ctx.moveTo(76,0);ctx.lineTo(52,7+Math.sin(t*22)*1.5);ctx.lineTo(66,1);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='#f2ead2';ctx.lineWidth=1.6;
-    for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(58+i*6,2);ctx.lineTo(60+i*6,6);ctx.stroke();}
-  }
+  /* articulated lower jaw (same clock/angles as the raster): dark mouth
+     wedge, static upper teeth, jaw rotated about its rear hinge */
+  const jOpen=barracudaJawOpen(e,fxClock(t)),jAng=jOpen*0.42;
+  const hx=48,hy=4,jCs=Math.cos(jAng),jSn=Math.sin(jAng);
+  const rp=(x,y)=>({x:hx+(x-hx)*jCs-(y-hy)*jSn,y:hy+(x-hx)*jSn+(y-hy)*jCs});
+  const jTip=rp(75,4),jMidB=rp(64,11),jBase=rp(49,10),jMidT=rp(62,6);
+  ctx.fillStyle='#2a0f0a';ctx.beginPath();
+  ctx.moveTo(hx,hy-2);ctx.lineTo(76,0);ctx.lineTo(jTip.x,jTip.y);ctx.lineTo(jMidT.x,jMidT.y);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#f2ead2';ctx.lineWidth=1.6;ctx.lineCap='round';
+  for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(60+i*5,2-i*0.4);ctx.lineTo(61+i*5,6-i*0.4);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(jTip.x,jTip.y);ctx.lineTo(jMidB.x,jMidB.y);ctx.lineTo(jBase.x,jBase.y);ctx.closePath();
+  ctx.fillStyle='#8fa8ac';ctx.fill();ctx.strokeStyle='#24343a';ctx.lineWidth=2;ctx.stroke();
 }
 function drawFallbackLionfish(e,t){
   /* banded spines and fan fins: slower, unmistakably venomous silhouette */
@@ -1453,31 +1514,78 @@ function drawFitted(img,boxW,boxH,fitBy){
   else{const s=Math.min(boxW/img.naturalWidth,boxH/img.naturalHeight);dw=img.naturalWidth*s;dh=img.naturalHeight*s;}
   ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
 }
+/* Raster barracuda (316x117, nose right): the body is drawn with a jaw-only
+   even-odd clip cutout, the dark mouth wedge fills the gap the rotation
+   opens, then the lower jaw is drawn again clipped to its own polygon and
+   rotated about the rear hinge (0.78,0.70) — overlapping the cheek a little
+   so no transparent crack shows at the hinge. All of this runs inside the
+   facing transform, so the whole fish (jaw included) mirrors together. */
+function drawBarracudaRaster(e,clock,img){
+  const dw=e.kind.boxW,dh=dw*img.naturalHeight/img.naturalWidth;
+  const X=nx=>(nx-0.5)*dw,Y=ny=>(ny-0.5)*dh;
+  const hinge={x:X(0.78),y:Y(0.70)};
+  const cut=[[0.778,0.698],[0.855,0.732],[0.975,0.770],[0.960,0.812],[0.885,0.852],[0.800,0.832],[0.762,0.762]];
+  const jaw=[[0.735,0.665],[0.780,0.700],[0.855,0.732],[0.980,0.772],[0.965,0.820],[0.880,0.860],[0.795,0.840],[0.740,0.785],[0.725,0.720]];
+  const ang=barracudaJawOpen(e,clock)*0.42;
+  const rotPt=(nx,ny)=>{const px=X(nx)-hinge.x,py=Y(ny)-hinge.y,cs=Math.cos(ang),sn=Math.sin(ang);return {x:hinge.x+px*cs-py*sn,y:hinge.y+px*sn+py*cs};};
+  ctx.save();
+  ctx.beginPath();ctx.rect(-dw/2,-dh/2,dw,dh);
+  cut.forEach((p,i)=>{const px=X(p[0]),py=Y(p[1]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+  ctx.closePath();
+  if(ctx.clip)ctx.clip('evenodd');
+  ctx.drawImage(img,-dw/2,-dh/2,dw,dh);
+  ctx.restore();
+  if(ang>0.01){
+    const top=[[0.74,0.695],[0.855,0.732],[0.980,0.772]];
+    ctx.save();ctx.beginPath();
+    top.forEach((p,i)=>{const px=X(p[0]),py=Y(p[1]);if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+    for(let i=top.length-1;i>=0;i--){const q=rotPt(top[i][0],top[i][1]);ctx.lineTo(q.x,q.y);}
+    ctx.closePath();ctx.fillStyle='#230d08';ctx.fill();
+    ctx.restore();
+  }
+  ctx.save();ctx.translate(hinge.x,hinge.y);ctx.rotate(ang);
+  ctx.beginPath();
+  jaw.forEach((p,i)=>{const px=X(p[0])-hinge.x,py=Y(p[1])-hinge.y;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);});
+  ctx.closePath();ctx.clip();
+  ctx.drawImage(img,-dw/2-hinge.x,-dh/2-hinge.y,dw,dh);
+  ctx.restore();
+}
 function drawEnemy(e,cam,t){
   const c=enemyCenter(e,t),x=c.x-cam,y=c.y;
   if(x<-170||x>viewWidth+170)return;
   drawEnemyTelegraph(e,x,y,t);
   const k=e.kind;
+  /* Desired nose direction + right-oriented pitch. During play these are the
+     committed fields from updateEnemies (actual centre movement); only the
+     menu preview — where the sim never advances — falls back to the exact
+     patrol derivative at the render timestamp. Either way the transform is
+     world-rotate then mirror, so vertical pitch stays correct both ways. */
+  let dir=e.facing<0?-1:1;
+  let pitchR=(typeof e.pitch==='number'&&isFinite(e.pitch))?e.pitch:0;
+  if(e.mode==='tele'||e.mode==='charge'){
+    if(Math.abs(e.dirX)>0.08)dir=e.dirX<0?-1:1;
+    pitchR=clamp(Math.atan2(e.dirY,Math.abs(e.dirX)+0.35),-enemyPitchMax(e),enemyPitchMax(e));
+  }else if(e.mode==='patrol'&&previewMode){
+    const v=enemyPatrolVelocity(e,t);
+    if(Math.abs(v.x)>ENEMY_FACE_V_MIN)dir=v.x<0?-1:1;
+    pitchR=clamp(Math.atan2(v.y,Math.abs(v.x)+30),-enemyPitchMax(e),enemyPitchMax(e));
+  }
   ctx.save();ctx.translate(x,y);
   if(e.mode==='tele'){ctx.translate(Math.sin(t*42+e.phase)*2,Math.cos(t*37+e.phase)*1.4);}
   if(e.type==='eel'){
-    let flip=1,tilt=0;
-    if(e.mode==='tele'||e.mode==='charge'){flip=e.dirX<0?-1:1;tilt=clamp(e.dirY*(flip>0?0.3:-0.3),-0.3,0.3);}
-    else{const vx=Math.cos(t*e.speed+e.phase);flip=vx<0?-1:1;tilt=Math.sin(t*e.speed*2.6+e.phase*1.7)*0.06;}
-    ctx.scale(flip,1);ctx.rotate(tilt);
-    if(imgLoaded(enemyImgs.eel))drawFitted(enemyImgs.eel,k.boxW,k.boxH,'w');
+    const loaded=imgLoaded(enemyImgs.eel);
+    const sourceDir=loaded?-1:1; /* raster nose LEFT; procedural fallback nose RIGHT */
+    ctx.rotate(dir*pitchR);ctx.scale(dir*sourceDir,1);
+    if(loaded)drawFitted(enemyImgs.eel,k.boxW,k.boxH,'w');
     else drawFallbackEel(e,t);
   }else if(e.type==='barracuda'){
-    let flip=1,tilt=0;
-    if(e.mode==='tele'||e.mode==='charge'){flip=e.dirX<0?-1:1;tilt=clamp(e.dirY*(flip>0?0.28:-0.28),-0.28,0.28);}
-    else{const vx=Math.cos(t*e.speed+e.phase);flip=vx<0?-1:1;tilt=Math.sin(t*e.speed*2.2+e.phase*1.3)*0.05;}
-    ctx.scale(flip,1);ctx.rotate(tilt);
-    if(imgLoaded(enemyImgs.barracuda))drawFitted(enemyImgs.barracuda,k.boxW,k.boxH,'w');
+    const loaded=imgLoaded(enemyImgs.barracuda);
+    ctx.rotate(dir*pitchR);ctx.scale(dir,1); /* raster + fallback both nose RIGHT */
+    if(loaded)drawBarracudaRaster(e,fxClock(t),enemyImgs.barracuda);
     else drawFallbackBarracuda(e,t);
   }else if(e.type==='lionfish'){
     const inflate=e.mode==='tele'?1+Math.sin(t*13+e.phase)*0.09:(e.mode==='charge'?1.12:1+Math.sin(t*2+e.phase)*0.03);
-    const tilt=(e.mode==='tele'||e.mode==='charge')?clamp(e.dirX*0.14,-0.14,0.14):Math.sin(t*e.speed+e.phase)*0.05;
-    ctx.rotate(tilt);ctx.scale(inflate,1-(inflate-1)*0.4);
+    ctx.rotate(dir*pitchR);ctx.scale(dir*inflate,1-(inflate-1)*0.4); /* raster + fallback both nose RIGHT */
     if(imgLoaded(enemyImgs.lionfish))drawFitted(enemyImgs.lionfish,k.boxW,k.boxH,'fit');
     else drawFallbackLionfish(e,t);
   }else{
@@ -1545,31 +1653,68 @@ function drawAmbientFish(cam,t){
   }
   ctx.restore();
 }
+/* Procedural flame fallback (used only if the ember atlas fails to decode):
+   a shaped Bezier-tapered wisp with a flickering tip — never a diamond. */
+function drawFallbackFlame(ct,phase,cache){
+  const tipX=Math.sin(ct*11+phase*3)*3.2,tipY=-18+Math.sin(ct*15+phase*5)*2.2;
+  const sway=Math.sin(ct*9+phase*2)*1.4;
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(0,14);
+  ctx.quadraticCurveTo(-11,6,-6+sway,-2);
+  ctx.quadraticCurveTo(-2+sway*0.5,-9,tipX,tipY);
+  ctx.quadraticCurveTo(2+tipX*0.5,-8,5+sway,-3);
+  ctx.quadraticCurveTo(10,4,6,11);
+  ctx.quadraticCurveTo(3,15,0,14);
+  ctx.closePath();
+  ctx.fillStyle=cache?'#2fae97':'#e86a1e';ctx.strokeStyle='#4a2c08';ctx.lineWidth=2;ctx.fill();ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(sway*0.4,12);
+  ctx.quadraticCurveTo(-6+sway*0.5,6,-3+sway*0.6,-1);
+  ctx.quadraticCurveTo(tipX*0.3,-5,tipX*0.5,tipY+7);
+  ctx.quadraticCurveTo(3+sway*0.3,-2,4,5);
+  ctx.quadraticCurveTo(2,12,sway*0.4,12);
+  ctx.closePath();
+  ctx.fillStyle=cache?'#9fe8d8':'#f49a2e';ctx.fill();
+  ctx.fillStyle=cache?'#e2fff6':'#ffe3a1';
+  ctx.beginPath();ctx.ellipse(sway*0.3,7,2.8,4.6,0,0,6.29);ctx.fill();
+}
 function drawTalisman(tl,cam,t){
   if(tl.taken)return;
-  const x=tl.x-cam,y=tl.y+Math.sin(t*2.2+tl.phase)*5;
-  if(x<-60||x>viewWidth+60)return;
+  const ct=fxClock(t); /* freeze-safe: flames stop on pause, animate in preview */
+  const x=tl.x-cam,y=tl.y+Math.sin(ct*2.2+tl.phase)*5;
+  if(x<-60||x>viewWidth+60)return; /* offscreen culling before any gradient/atlas work */
   ctx.save();ctx.translate(x,y);
-  if(tl.cache){
-    if(!tl.revealed){
-      ctx.globalAlpha=0.34;
-      ctx.fillStyle='#4a5a4a';ctx.strokeStyle='rgba(20,30,24,.8)';ctx.lineWidth=2;
-      ctx.beginPath();ctx.ellipse(0,8,20,12,0,0,6.29);ctx.fill();ctx.stroke();
-      ctx.beginPath();ctx.moveTo(-14,4);ctx.quadraticCurveTo(-8,-14,2,-4);ctx.quadraticCurveTo(10,-16,15,3);ctx.stroke();
-      ctx.restore();return;
-    }
-    const pu=1+Math.sin(t*4+tl.phase)*0.08;
-    ctx.strokeStyle='rgba(159,232,216,.85)';ctx.lineWidth=2.4;ctx.setLineDash([6,6]);
-    ctx.beginPath();ctx.arc(0,0,27*pu,t*1.5,t*1.5+5.2);ctx.stroke();ctx.setLineDash([]);
-  }else{
-    const g=ctx.createRadialGradient(0,0,2,0,0,26);
-    g.addColorStop(0,'rgba(255,220,140,.75)');g.addColorStop(1,'rgba(255,200,90,0)');
-    ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,26,0,6.29);ctx.fill();
+  if(tl.cache&&!tl.revealed){
+    ctx.globalAlpha=0.34;
+    ctx.fillStyle='#4a5a4a';ctx.strokeStyle='rgba(20,30,24,.8)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(0,8,20,12,0,0,6.29);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-14,4);ctx.quadraticCurveTo(-8,-14,2,-4);ctx.quadraticCurveTo(10,-16,15,3);ctx.stroke();
+    ctx.restore();return;
   }
-  ctx.rotate(Math.sin(t*1.8+tl.phase)*0.25);
-  ctx.fillStyle=tl.cache?'#8fe3cf':'#e9a83a';ctx.strokeStyle='#4a2c08';ctx.lineWidth=2.2;
-  ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(12,0);ctx.lineTo(0,17);ctx.lineTo(-12,0);ctx.closePath();ctx.fill();ctx.stroke();
-  ctx.fillStyle='#fff3cf';ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(6,0);ctx.lineTo(0,9);ctx.lineTo(-6,0);ctx.closePath();ctx.fill();
+  if(tl.cache){
+    const pu=1+Math.sin(ct*4+tl.phase)*0.08;
+    ctx.strokeStyle='rgba(159,232,216,.85)';ctx.lineWidth=2.4;ctx.setLineDash([6,6]);
+    ctx.beginPath();ctx.arc(0,0,27*pu,ct*1.5,ct*1.5+5.2);ctx.stroke();ctx.setLineDash([]);
+  }
+  /* small warm glow with a continuous light pulse (teal for a revealed cache) */
+  const pulse=0.9+0.12*Math.sin(ct*9+tl.phase*4)+0.06*Math.sin(ct*23+tl.phase);
+  const gr=ctx.createRadialGradient(0,0,2,0,0,26*pulse);
+  if(tl.cache){gr.addColorStop(0,'rgba(159,232,216,.55)');gr.addColorStop(1,'rgba(120,220,200,0)');}
+  else{gr.addColorStop(0,'rgba(255,220,140,.75)');gr.addColorStop(1,'rgba(255,200,90,0)');}
+  ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,26*pulse,0,6.29);ctx.fill();
+  ctx.rotate(Math.sin(ct*1.8+tl.phase)*0.08);
+  if(imgLoaded(emberImg)){
+    const iw=emberImg.naturalWidth,ih=emberImg.naturalHeight;
+    const cellW=iw/4,cellH=ih; /* 96x112 cells when the strip is 384x112 */
+    let frame=Math.floor(ct*10+tl.phase*(4/(Math.PI*2)))%4;if(frame<0)frame+=4;
+    const destH=38*(1+0.05*Math.sin(ct*13+tl.phase*2)+0.03*Math.sin(ct*21+tl.phase*5));
+    const destW=destH*cellW/cellH;
+    /* base/core anchored: the cell bottom stays at y+15 in every frame */
+    ctx.drawImage(emberImg,frame*cellW,0,cellW,cellH,-destW/2,15-destH,destW,destH);
+  }else{
+    drawFallbackFlame(ct,tl.phase,!!tl.cache);
+  }
   ctx.restore();
 }
 function drawCheckpoint(cp,cam,t){
@@ -1725,8 +1870,10 @@ function drawPlayer(t,cam){
   const mobile=isMobileVisual();
   const vpMobile=isViewportMobile();
   ctx.save();
-  ctx.translate(x,y);ctx.rotate(player.pitch);
-  ctx.scale(vpMobile?1.20:1,vpMobile?1.20:1);
+  /* world pitch first, then mirror: moving down-left aims the nose down-left */
+  const pFace=player.facing<0?-1:1;
+  ctx.translate(x,y);ctx.rotate(pFace*(player.pitch||0));
+  ctx.scale(pFace*(vpMobile?1.20:1),vpMobile?1.20:1);
   const blink=player.invuln>0&&player.dashTimer<=0&&Math.floor(t*13)%2===0;
   ctx.globalAlpha=vpMobile&&typeof elapsed!=='undefined'&&elapsed<1.2?1:(blink?(vpMobile?0.75:0.42):1);
   if(loaded){
@@ -2094,7 +2241,7 @@ function populateEnd(won,sc){
 function respawnAtCheckpoint(){
   player.hp=HEROES[heroId].maxHp;
   player.x=respawn.x;player.y=respawn.y;
-  player.vx=120;player.vy=0;player.invuln=1.6;player.dashTimer=0;player.cooldown=0;player.airborne=false;
+  player.vx=120;player.vy=0;player.facing=1;player.invuln=1.6;player.dashTimer=0;player.cooldown=0;player.airborne=false;
   snapCamera();
   showScreen('playing');playMusic();playSound('click');updateHUD(true);
 }
