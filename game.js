@@ -20,55 +20,105 @@ const bests=loadJSON('samuraiTidesBest',{})||{};
 function saveSettings(){settings.volume=clamp(+settings.volume||0,0,100);settings.muted=!!settings.muted;store.set('samuraiTidesSettings',JSON.stringify(settings));applySettingsToAudio();}
 function saveBests(){store.set('samuraiTidesBest',JSON.stringify(bests));}
 
-/* ---------- data ---------- */
+/* ---------- data: 3 art themes (acts) reused across 10 authored levels ---------- */
 const HEROES={
-  genzo:{name:'Гэндзо',maxHp:4,speed:368,response:4.6,cooldown:3.2,abilityLabel:'Рывок',img:'genzo',accent:'#31485e',trim:'#9db6c9'},
-  aya:{name:'Ая',maxHp:3,speed:408,response:6.4,cooldown:6,abilityLabel:'Сонар',img:'aya',accent:'#275e57',trim:'#a8d3bd'},
-  ren:{name:'Рэн',maxHp:3,speed:492,response:2.7,cooldown:2.4,abilityLabel:'Прыжок',img:'ren',accent:'#7a3b26',trim:'#f0b184'}
+  genzo:{name:'Гэндзо',maxHp:4,speed:368,response:4.6,cooldown:3.2,abilityLabel:'Рывок',img:'genzo',accent:'#31485e',trim:'#9db6c9',unlockLevel:0},
+  aya:{name:'Ая',maxHp:3,speed:408,response:6.4,cooldown:6,abilityLabel:'Сонар',img:'aya',accent:'#275e57',trim:'#a8d3bd',unlockLevel:3,unlockText:'Откроется после уровня 3 «Ворота канала»'},
+  ren:{name:'Рэн',maxHp:3,speed:492,response:2.7,cooldown:2.4,abilityLabel:'Прыжок',img:'ren',accent:'#7a3b26',trim:'#f0b184',unlockLevel:6,unlockText:'Откроется после уровня 6 «Затонувший храм»'}
 };
-const ROUTE_META={
-  village:{name:'Затопленная деревня',length:6400,seed:11,spacing:620,par:100,laneOff:0,
-    pal:{sky1:'#ecca8f',sky2:'#bd9260',far:'#826647',mid:'#6e5136',water1:'#376a6d',water2:'#14343a',sunken:'#54402c',accent:'#e9a83a',wave:3},next:'reef'},
-  reef:{name:'Риф фонарей',length:7200,seed:23,spacing:560,par:118,laneOff:1,
-    pal:{sky1:'#dfc184',sky2:'#a17d52',far:'#71604a',mid:'#5c4832',water1:'#206066',water2:'#0d2f36',sunken:'#4a3a30',accent:'#d97b4f',wave:4},next:'storm'},
-  storm:{name:'Штормовой пролив',length:7900,seed:37,spacing:600,par:138,laneOff:2,
-    pal:{sky1:'#a8ab96',sky2:'#626a60',far:'#4c5047',mid:'#403931',water1:'#2c5056',water2:'#0e262c',sunken:'#38322b',accent:'#e9c46a',wave:7},next:null}
+const THEMES={
+  village:{name:'Затопленная деревня',pal:{sky1:'#ecca8f',sky2:'#bd9260',far:'#826647',mid:'#6e5136',water1:'#376a6d',water2:'#14343a',sunken:'#54402c',accent:'#e9a83a',wave:3}},
+  reef:{name:'Риф фонарей',pal:{sky1:'#dfc184',sky2:'#a17d52',far:'#71604a',mid:'#5c4832',water1:'#206066',water2:'#0d2f36',sunken:'#4a3a30',accent:'#d97b4f',wave:4}},
+  storm:{name:'Штормовой пролив',pal:{sky1:'#a8ab96',sky2:'#626a60',far:'#4c5047',mid:'#403931',water1:'#2c5056',water2:'#0e262c',sunken:'#38322b',accent:'#e9c46a',wave:7}}
 };
-const ROUTE_ORDER=['village','reef','storm'];
+/* Authored campaign: laneSeq = safe-lane index (0 shallow,1 mid,2 deep) at each
+   obstacle step; walls/bars = fractions of length; enemies = authored specs;
+   map = campaign-map node position in %. Safe lane is always passable. */
+const LEVELS=[
+ {id:'l1',num:1,name:'Тихая пристань',theme:'village',length:3200,par:62,seed:11,startX:900,spacing:380,intensity:1,accent:'#e9a83a',waveDelta:0,kind:'rock',laneSeq:[1,0,1,1],farEvery:3,debrisEvery:0,debrisMove:0,currentStyle:'flow',
+  walls:[{f:.55,main:1}],bars:[.34],cps:[.5],enemyPattern:'Мурена вдалеке, без спешки',brief:'Спокойная вода и широкие проходы. Научитесь держать курс, собирать талисманы и довезите фонарь до первого маяка.',
+  enemies:[{t:'eel',f:.68,lane:2,a:70,s:.75,p:1.1,tr:170}],map:[6,68]},
+ {id:'l2',num:2,name:'Затопленная деревня',theme:'village',length:3900,par:76,seed:17,startX:950,spacing:500,intensity:2,accent:'#e9a83a',waveDelta:0,kind:'rock',laneSeq:[0,2,1,2,0,1],farEvery:2,debrisEvery:4,debrisMove:0,currentStyle:'flow',
+  walls:[{f:.5,main:0}],bars:[.3,.68],cps:[.38,.72],enemyPattern:'Мурена и медуза патрулируют проходы',brief:'Чередуйте крыши и глубокие улицы: безопасный путь то ныряет к самому дну, то поднимается к поверхности.',
+  enemies:[{t:'eel',f:.42,lane:2,a:80,s:.9,p:.7,tr:185},{t:'jelly',f:.74,lane:0,a:55,s:.8,p:2.2,tr:170}],map:[16,36]},
+ {id:'l3',num:3,name:'Ворота канала',theme:'village',length:4600,par:90,seed:29,startX:950,spacing:470,intensity:3,accent:'#f0b35e',waveDelta:1,kind:'rock',laneSeq:[1,2,1,2,1,0,1,2],farEvery:2,debrisEvery:4,debrisMove:0,currentStyle:'gates',
+  walls:[{f:.38,main:1},{f:.72,main:0}],bars:[.22,.58],cps:[.55],enemyPattern:'Две мурены сторожат ворота',brief:'Глубокий коридор канала и заметные каменные ворота. Пройдите этот уровень — и откроется Ая с сонаром.',
+  enemies:[{t:'eel',f:.3,lane:0,a:75,s:.95,p:1.4,tr:190},{t:'eel',f:.63,lane:2,a:80,s:1,p:3.6,tr:195}],map:[27,64]},
+ {id:'l4',num:4,name:'Сад водорослей',theme:'reef',length:5000,par:98,seed:41,startX:1000,spacing:450,intensity:4,accent:'#d97b4f',waveDelta:0,kind:'coral',laneSeq:[2,1,2,0,1,2,1,2],farEvery:2,debrisEvery:5,debrisMove:12,currentStyle:'columnsUp',
+  walls:[{f:.45,main:1},{f:.78,main:2}],bars:[.28,.62],cps:[.55],enemyPattern:'Крылатка (лев-рыба) учит читать предупреждения',brief:'Первый риф: учитесь читать течения и заросли. Крылатка медленно набирает пульс — отойдите в сторону при вспышке.',
+  enemies:[{t:'lionfish',f:.4,lane:0,a:55,s:.75,p:.9,tr:175},{t:'jelly',f:.7,lane:2,a:58,s:.85,p:2.8,tr:180}],map:[38,32]},
+ {id:'l5',num:5,name:'Риф фонарей',theme:'reef',length:5400,par:106,seed:53,startX:1000,spacing:430,intensity:5,accent:'#e88a4f',waveDelta:1,kind:'coral',laneSeq:[0,1,2,1,0,2,1,0,1],farEvery:1,debrisEvery:4,debrisMove:16,currentStyle:'mixed',
+  walls:[{f:.4,main:2},{f:.74,main:1}],bars:[.24,.56,.86],cps:[.5,.78],enemyPattern:'Мурена, медуза и крылатка по очереди',brief:'Коралловые столбы чередуют коридоры сверху донизу. Держитесь за светящейся линией талисманов.',
+  enemies:[{t:'eel',f:.3,lane:2,a:75,s:1,p:1.2,tr:195},{t:'jelly',f:.55,lane:0,a:60,s:.9,p:3.1,tr:185},{t:'lionfish',f:.8,lane:1,a:55,s:.85,p:5,tr:180}],map:[49,60]},
+ {id:'l6',num:6,name:'Затонувший храм',theme:'reef',length:5800,par:114,seed:67,startX:1000,spacing:460,intensity:6,accent:'#7fd1c0',waveDelta:1,kind:'coral',laneSeq:[0,1,2,2,1,0,0,1,2],farEvery:1,debrisEvery:4,debrisMove:18,currentStyle:'flow',
+  walls:[{f:.36,main:1},{f:.68,main:0}],bars:[.2,.52,.82],cps:[.45,.75],enemyPattern:'Две крылатки охраняют тайники храма',brief:'Путь спускается в храм и снова поднимается. Тайники за зарослями открывает сонар Ая, а после победы — Рэн.',
+  enemies:[{t:'lionfish',f:.32,lane:2,a:58,s:.85,p:1,tr:180},{t:'eel',f:.58,lane:0,a:85,s:1.05,p:3.4,tr:200},{t:'lionfish',f:.82,lane:2,a:55,s:.9,p:5.2,tr:185}],map:[60,30]},
+ {id:'l7',num:7,name:'Охотничий пролив',theme:'storm',length:6200,par:120,seed:71,startX:1050,spacing:560,intensity:7,accent:'#e9c46a',waveDelta:0,kind:'rock',laneSeq:[1,0,1,1,2,1,0,1],farEvery:3,debrisEvery:4,debrisMove:24,currentStyle:'flow',
+  walls:[{f:.52,main:1}],bars:[.3,.74],cps:[.42,.8],enemyPattern:'Барракуда: вспышка — и быстрый бросок',brief:'Открытая вода: барракуда предупреждает вспышкой, затем бросается вперёд. Уклоняйтесь вверх или вниз.',
+  enemies:[{t:'barracuda',f:.36,lane:1,a:95,s:.8,p:.8,tr:205},{t:'eel',f:.62,lane:2,a:80,s:1.1,p:2.6,tr:200},{t:'barracuda',f:.84,lane:0,a:95,s:.9,p:4.4,tr:210}],map:[71,58]},
+ {id:'l8',num:8,name:'Поле обломков',theme:'storm',length:6500,par:126,seed:83,startX:1000,spacing:500,intensity:8,accent:'#e9c46a',waveDelta:1,kind:'rock',laneSeq:[2,0,1,2,0,2,1,0,2],farEvery:2,debrisEvery:2,debrisMove:55,currentStyle:'mixed',
+  walls:[{f:.42,main:0},{f:.76,main:1}],bars:[.26,.6],cps:[.5,.83],enemyPattern:'Барракуда среди качающихся обломков',brief:'Шторм качает обломки, но безопасные проходы шире обычного. Следите за брёвнами и не задерживайтесь на их пути.',
+  enemies:[{t:'jelly',f:.34,lane:0,a:60,s:.95,p:1.6,tr:190},{t:'barracuda',f:.58,lane:2,a:95,s:.95,p:3,tr:205},{t:'eel',f:.82,lane:1,a:80,s:1.15,p:5,tr:200}],map:[81,34]},
+ {id:'l9',num:9,name:'Водоворот',theme:'storm',length:6800,par:132,seed:97,startX:1000,spacing:480,intensity:9,accent:'#9fd8e8',waveDelta:2,kind:'rock',laneSeq:[1,2,1,0,2,1,2,1,0,1],farEvery:2,debrisEvery:4,debrisMove:30,currentStyle:'whirlpool',
+  walls:[{f:.4,main:1},{f:.72,main:2}],bars:[.24,.56,.85],cps:[.48,.8],enemyPattern:'Медузы в потоках и крылатка у выхода',brief:'Встречные течения предсказуемо сменяют друг друга. Двигайтесь вместе с потоком и держитесь подальше от его краёв.',
+  enemies:[{t:'jelly',f:.3,lane:2,a:62,s:.95,p:.6,tr:190},{t:'jelly',f:.57,lane:0,a:62,s:1,p:2.9,tr:190},{t:'lionfish',f:.83,lane:1,a:58,s:.95,p:4.8,tr:185}],map:[89,60]},
+ {id:'l10',num:10,name:'Последний маяк',theme:'storm',length:7100,par:138,seed:103,startX:1000,spacing:460,intensity:10,accent:'#ffd166',waveDelta:2,kind:'mixed',laneSeq:[0,1,2,1,2,0,1,2,1,0,1],farEvery:1,debrisEvery:3,debrisMove:38,currentStyle:'mixed',
+  walls:[{f:.32,main:1},{f:.58,main:0},{f:.82,main:2}],bars:[.2,.44,.7],cps:[.45,.75],enemyPattern:'Все хищники: барракуда, крылатка, мурена и медуза',brief:'Смешанный финал: кораллы и скалы, ворота, течения и хищники. Прочитайте воду — и последний маяк зажжётся.',
+  enemies:[{t:'barracuda',f:.28,lane:1,a:95,s:.9,p:.5,tr:210},{t:'lionfish',f:.48,lane:0,a:58,s:.9,p:2.2,tr:185},{t:'eel',f:.66,lane:2,a:85,s:1.15,p:3.8,tr:205},{t:'jelly',f:.84,lane:1,a:62,s:1,p:5.4,tr:195}],map:[93,26]}
+];
+const LEVEL_BY_ID={};LEVELS.forEach(lv=>{LEVEL_BY_ID[lv.id]=lv;});
+const LEVEL_ORDER=LEVELS.map(lv=>lv.id);
+function levelMeta(lv){
+  const th=THEMES[lv.theme];
+  const pal=Object.assign({},th.pal,{accent:lv.accent,wave:Math.max(1,th.pal.wave+(lv.waveDelta||0))});
+  return {name:lv.name,length:lv.length,seed:lv.seed,spacing:lv.spacing,par:lv.par,theme:lv.theme,pal:pal,
+    next:lv.num<LEVELS.length?LEVELS[lv.num].id:null,num:lv.num,brief:lv.brief,enemyPattern:lv.enemyPattern,intensity:lv.intensity};
+}
+const ROUTE_META={};LEVELS.forEach(lv=>{ROUTE_META[lv.id]=levelMeta(lv);});
+const ROUTE_ORDER=LEVEL_ORDER;
+/* ---------- campaign progress (v1, local only; legacy bests are never migrated) ---------- */
+const CAMPAIGN_KEY='samuraiTidesCampaignV1';
+function loadCampaign(){
+  let c=0;
+  try{const raw=store.get(CAMPAIGN_KEY);const o=raw?JSON.parse(raw):null;
+    if(o&&typeof o==='object'&&o.v===1&&isFinite(o.completed))c=clamp(Math.floor(o.completed),0,LEVELS.length);
+  }catch(e){c=0;}
+  return {v:1,completed:c};
+}
+const campaign=loadCampaign();
+function saveCampaign(){store.set(CAMPAIGN_KEY,JSON.stringify({v:1,completed:campaign.completed}));}
+function isLevelUnlocked(num){return num>=1&&num<=campaign.completed+1;}
+function isHeroUnlocked(id){const h=HEROES[id];return !!h&&campaign.completed>=h.unlockLevel;}
+function unlockedHeroIds(){return Object.keys(HEROES).filter(isHeroUnlocked);}
+function currentLevelNum(){return clamp(campaign.completed+1,1,LEVELS.length);}
 
-/* ---------- underwater enemies (explicit deterministic patrol tables) ----------
+/* ---------- underwater enemies (authored per level in LEVELS[].enemies) ----------
    Scene hooks only: patrol centres here, collision is a modest circle at the
    enemy centre, separate from painted scenery and wall/barricade AABBs.
-   No spawns in the first ~650px; every entry is >280px from a mandatory wall x
-   and charge/pulse travel stays well short of the wall gaps. */
-const ENEMY_TABLES={
-  village:[ // gentle first route: 2 enemies
-    {type:'eel',x:3400,y:WATER+230,amp:85,speed:0.9,phase:0.7,trigger:185},
-    {type:'jelly',x:3950,y:WATER+190,amp:52,speed:0.75,phase:2.1,trigger:170}
-  ],
-  reef:[ // 4 enemies
-    {type:'eel',x:1650,y:WATER+180,amp:75,speed:1.0,phase:1.3,trigger:195},
-    {type:'jelly',x:2600,y:WATER+212,amp:58,speed:0.85,phase:3.4,trigger:180},
-    {type:'eel',x:3800,y:WATER+140,amp:90,speed:1.05,phase:4.2,trigger:200},
-    {type:'jelly',x:5000,y:WATER+200,amp:60,speed:0.9,phase:5.1,trigger:185}
-  ],
-  storm:[ // 5 enemies, faster charges/pulses
-    {type:'eel',x:1580,y:WATER+280,amp:80,speed:1.1,phase:0.4,trigger:200},
-    {type:'eel',x:2900,y:WATER+230,amp:70,speed:1.2,phase:2.8,trigger:200},
-    {type:'jelly',x:3750,y:WATER+210,amp:62,speed:1.0,phase:1.9,trigger:195},
-    {type:'eel',x:4900,y:WATER+150,amp:80,speed:1.25,phase:5.6,trigger:215},
-    {type:'jelly',x:6200,y:WATER+200,amp:65,speed:1.05,phase:3.9,trigger:200}
-  ]
-};
+   Barracuda telegraphs then dashes fast and straight; lionfish telegraphs
+   longer, then makes a slower short pulse. Charge travel stays well short of
+   the mandatory wall gaps (spawn x is nudged >=380px away from every wall). */
 const ENEMY_KINDS={
-  eel:{radius:25,tele:0.45,chargeDur:0.42,chargeDist:115,returnDur:0.9,coolTime:2.6,boxW:124,boxH:54},
-  jelly:{radius:23,tele:0.5,chargeDur:0.38,chargeDist:88,returnDur:1.0,coolTime:2.8,boxW:68,boxH:92}
+  eel:{radius:25,tele:0.45,chargeDur:0.42,chargeDist:115,returnDur:0.9,coolTime:2.6,boxW:124,boxH:54,label:'Мурена'},
+  jelly:{radius:23,tele:0.5,chargeDur:0.38,chargeDist:88,returnDur:1.0,coolTime:2.8,boxW:68,boxH:92,label:'Медуза'},
+  barracuda:{radius:26,tele:0.55,chargeDur:0.32,chargeDist:240,returnDur:1.1,coolTime:3.0,boxW:152,boxH:52,label:'Барракуда'},
+  lionfish:{radius:28,tele:0.65,chargeDur:0.55,chargeDist:118,returnDur:1.2,coolTime:3.2,boxW:100,boxH:88,label:'Крылатка'}
 };
-function buildEnemies(id){
-  return ENEMY_TABLES[id].map(src=>{
-    const k=ENEMY_KINDS[src.type];
-    return Object.assign({},src,{kind:k,radius:k.radius,mode:'patrol',timer:0,cool:0,
-      cx:src.x,cy:src.y,anchorX:src.x,anchorY:src.y,fromX:src.x,fromY:src.y,dirX:1,dirY:0});
+const ENEMY_NAMES_RU={eel:'Мурена',jelly:'Медуза',barracuda:'Барракуда',lionfish:'Крылатка'};
+function buildEnemies(lv){
+  const lanes=[WATER+80,WATER+200,WATER+320];
+  const wallXs=(lv.walls||[]).map(w=>Math.round(lv.length*w.f));
+  return (lv.enemies||[]).map(src=>{
+    const k=ENEMY_KINDS[src.t];
+    let x=Math.round(lv.length*src.f);
+    wallXs.forEach(wx=>{
+      if(Math.abs(x-wx)<380)x+=x<wx?-420:420; // keep dashes out of mandatory wall gaps
+    });
+    x=clamp(x,700,lv.length-700);
+    const y=lanes[clamp(src.lane|0,0,2)]+(src.dy||0);
+    return {type:src.t,x:x,y:y,amp:src.a,speed:src.s,phase:src.p,trigger:src.tr,
+      kind:k,radius:k.radius,mode:'patrol',timer:0,cool:0,
+      cx:x,cy:y,anchorX:x,anchorY:y,fromX:x,fromY:y,dirX:1,dirY:0};
   });
 }
 
@@ -78,9 +128,14 @@ const heroImgs={};
 for(const k in HEROES){const im=new Image();im.decoding='async';im.src='assets/'+HEROES[k].img+'.webp';heroImgs[k]=im;}
 // side_scroll_mode: scenery-only parallax plates (see drawWorldArt); collision stays in route data.
 const worldImgs={};
-ROUTE_ORDER.forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
+Object.keys(THEMES).forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
 const enemyImgs={};
-['eel','jelly'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
+['eel','jelly','barracuda','lionfish'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
+/* harmless ambient fish (procedural fallback when a raster is unavailable) */
+const ambientImgs={};
+[['koi','assets/koi-ambient.webp'],['anchovy','assets/anchovy-ambient.webp']].forEach(pair=>{
+  const im=new Image();im.decoding='async';im.src=pair[1];ambientImgs[pair[0]]=im;
+});
 function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 // v6: rock/wood raster props are intentionally not used — obstacles, walls and
 // barricades are drawn as single painted silhouettes (see stonePoints below),
@@ -106,30 +161,40 @@ document.addEventListener('keydown',()=>ensureAudio(),{once:true});
 
 /* ---------- route building (authored, navigable patterns) ---------- */
 function buildRoute(id){
-  const meta=ROUTE_META[id];
+  const lv=LEVEL_BY_ID[id]||LEVELS[0];
+  const meta=levelMeta(lv);
   let s=(meta.seed*2654435761)>>>0;
   const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
   const L=meta.length;
-  const walls=[
-    {x:Math.round(L*0.42),w:56,mainY:WATER+200,mainH:140,shortY:WATER+342,shortH:112,revealed:false},
-    {x:Math.round(L*0.74),w:56,mainY:WATER+80,mainH:140,shortY:WATER+342,shortH:112,revealed:false}
-  ];
-  const barricades=[0.28,0.58].map(f=>({x:Math.round(L*f),y:WATER+122,w:38,h:196,broken:false}));
-  const specials=walls.map(w=>w.x).concat(barricades.map(b=>b.x));
-  const obstacles=[],talismans=[],debris=[],currents=[];
   const lanes=[WATER+80,WATER+200,WATER+320];
-  const seq=[0,1,2,1,0,1,2,1];
+  /* Walls: ever-open main gap at the authored lane; Aya's kelp-covered short
+     gap on the opposite side (deep below shallow/mid mains, shallow above a
+     deep main) so both gaps always stay separate rock-separated openings. */
+  const walls=(lv.walls||[]).map(wd=>{
+    const mainY=lanes[clamp(wd.main|0,0,2)];
+    const shortY=wd.main===2?WATER+80:WATER+342;
+    return {x:Math.round(L*wd.f),w:56,mainY:mainY,mainH:140,shortY:shortY,shortH:112,revealed:false};
+  });
+  const barricades=(lv.bars||[]).map(f=>({x:Math.round(L*f),y:WATER+122,w:38,h:196,broken:false}));
+  const specials=walls.map(w=>w.x).concat(barricades.map(b=>b.x));
+  const specialRects=walls.map(w=>({x:w.x,w:w.w})).concat(barricades.map(b=>({x:b.x,w:b.w})));
+  const obstacles=[],talismans=[],debris=[],currents=[];
+  const seq=lv.laneSeq&&lv.laneSeq.length?lv.laneSeq:[1,0,1,2];
   const guide=[{x:60,y:WATER+120}];
   const addTal=(x,y,cache)=>talismans.push({x:x,y:y,cache:!!cache,revealed:false,taken:false,phase:rnd()*6.28});
   // opening, forgiving
   for(let i=0;i<4;i++)addTal(430+i*120,WATER+105+Math.sin(i*1.2)*22,false);
   let idx=0;
-  for(let x=1180;x<L-1050;x+=meta.spacing,idx++){
-    const li=seq[(idx+meta.laneOff)%seq.length];
+  for(let x=lv.startX||950;x<L-1050;x+=meta.spacing,idx++){
+    const li=seq[idx%seq.length];
     const safeY=lanes[li];
     guide.push({x:x,y:safeY});
-    if(specials.some(sx=>Math.abs(sx-x)<300))continue;
-    const kind=id==='reef'?'coral':'rock';
+    /* skip this step only if the primary or far pillar would actually come
+       within 48px of a wall/barricade rect (precise intervals, so short
+       levels keep their authored groups; safe lane geometry unchanged) */
+    const nearSpecial=(px,pw)=>specialRects.some(sr=>px<sr.x+sr.w+48&&px+pw>sr.x-48);
+    if(nearSpecial(x,74)||nearSpecial(x+205,104))continue;
+    const kind=lv.kind==='mixed'?(idx%2?'coral':'rock'):(lv.kind==='coral'?'coral':'rock');
     if(li>0){ // pillar down from the surface, ending well above the safe lane
       const endY=safeY-132;
       obstacles.push({x:x,y:WATER-52,w:58+rnd()*16,h:endY-(WATER-52),kind:kind});
@@ -138,16 +203,19 @@ function buildRoute(id){
       obstacles.push({x:x,y:endY,w:58+rnd()*16,h:H-endY+24,kind:kind});
     }
     const farLane=li===0?2:(li===2?0:(idx%2?0:2));
-    if(farLane===2){ // seabed-grounded: rises from H+18, top edge unchanged so the safe lane stays open
-      const fy=lanes[farLane]-54;
-      obstacles.push({x:x+205,y:fy,w:104,h:(H+18)-fy,kind:kind});
-    }else{ // surface-attached: starts at WATER-22, near edge (lanes[farLane]+54) unchanged
-      const fy=WATER-22;
-      obstacles.push({x:x+205,y:fy,w:104,h:(lanes[farLane]+54)-fy,kind:kind});
+    const skipFar=lv.farEvery>1&&(idx%lv.farEvery===lv.farEvery-1);
+    if(!skipFar){
+      if(farLane===2){ // seabed-grounded: rises from H+18, top edge unchanged so the safe lane stays open
+        const fy=lanes[farLane]-54;
+        obstacles.push({x:x+205,y:fy,w:104,h:(H+18)-fy,kind:kind});
+      }else{ // surface-attached: starts at WATER-22, near edge (lanes[farLane]+54) unchanged
+        const fy=WATER-22;
+        obstacles.push({x:x+205,y:fy,w:104,h:(lanes[farLane]+54)-fy,kind:kind});
+      }
     }
     addTal(x-140,safeY,false);addTal(x+55,safeY-8,false);addTal(x+250,safeY+6,false);
-    if(idx%3===1) debris.push({x:x+95,y:lanes[farLane],r:28,bob:10,phase:rnd()*6.28,moveAmp:id==='storm'?55:0,moveSpeed:0.7+rnd()*0.4,cx:0,cy:0});
-    if(id==='storm'&&idx%2===0)currents.push({x:x-40,y:WATER+10,w:200,h:H-WATER-20,fx:0,fy:(idx%4===0?-135:150),kind:'column'});
+    if(lv.debrisEvery>0&&idx%lv.debrisEvery===1) debris.push({x:x+95,y:lanes[farLane],r:28,bob:10,phase:rnd()*6.28,moveAmp:lv.debrisMove||0,moveSpeed:0.7+rnd()*0.4,cx:0,cy:0});
+    if(lv.currentStyle==='mixed'&&idx%3===0)currents.push({x:x-40,y:WATER+10,w:200,h:H-WATER-20,fx:0,fy:(idx%6===0?-135:150),kind:'column'});
   }
   // shortcut walls: guide passes through the ever-open main gap
   walls.forEach(w=>guide.push({x:w.x+28,y:w.mainY}));
@@ -155,20 +223,26 @@ function buildRoute(id){
   // Aya caches just beyond shortcut gaps + one mid-route cache
   walls.forEach(w=>addTal(w.x+150,w.shortY,true));
   addTal(Math.round(L*0.62),WATER+250,true);
-  // currents by mood
-  if(id==='village'){
-    currents.push({x:1750,y:WATER,w:700,h:H-WATER,fx:58,fy:0,kind:'flow'});
-    currents.push({x:3950,y:WATER,w:640,h:H-WATER,fx:66,fy:0,kind:'flow'});
-    currents.push({x:4800,y:WATER+180,w:520,h:220,fx:-42,fy:0,kind:'slow'});
-  }else if(id==='reef'){
-    currents.push({x:walls[0].x-230,y:WATER,w:180,h:H-WATER,fx:0,fy:-150,kind:'column'});
-    currents.push({x:walls[1].x-230,y:WATER,w:180,h:H-WATER,fx:0,fy:-150,kind:'column'});
-    currents.push({x:2500,y:WATER,w:760,h:H-WATER,fx:78,fy:0,kind:'flow'});
-    currents.push({x:5200,y:WATER+220,w:560,h:200,fx:-50,fy:0,kind:'slow'});
-  }else{
-    currents.push({x:2300,y:WATER,w:760,h:H-WATER,fx:92,fy:0,kind:'flow'});
-    currents.push({x:5600,y:WATER,w:700,h:H-WATER,fx:104,fy:0,kind:'flow'});
-    currents.push({x:1300,y:WATER+200,w:520,h:200,fx:-55,fy:0,kind:'slow'});
+  // currents by authored style (they only push; the safe lane always stays passable)
+  const flowAt=(f,w,fx)=>currents.push({x:Math.round(L*f),y:WATER,w:w,h:H-WATER,fx:fx,fy:0,kind:'flow'});
+  const colAt=(f,fy)=>currents.push({x:Math.round(L*f),y:WATER,w:180,h:H-WATER,fx:0,fy:fy,kind:'column'});
+  if(lv.currentStyle==='flow'){
+    flowAt(.28,Math.min(700,L*.2),58);flowAt(.62,640,72+lv.intensity*3);
+    currents.push({x:Math.round(L*.8),y:WATER+180,w:520,h:220,fx:-42,fy:0,kind:'slow'});
+  }else if(lv.currentStyle==='gates'){
+    walls.forEach(w=>currents.push({x:w.x-230,y:WATER,w:180,h:H-WATER,fx:0,fy:-150,kind:'column'}));
+    flowAt(.5,700,80);
+  }else if(lv.currentStyle==='columnsUp'){
+    walls.forEach(w=>currents.push({x:w.x-240,y:WATER,w:200,h:H-WATER,fx:0,fy:-150,kind:'column'}));
+    flowAt(.55,760,66);
+    currents.push({x:Math.round(L*.82),y:WATER+200,w:540,h:210,fx:-48,fy:0,kind:'slow'});
+  }else if(lv.currentStyle==='whirlpool'){
+    [0.18,0.38,0.58,0.78].forEach((f,i)=>currents.push({x:Math.round(L*f),y:WATER,w:210,h:H-WATER,fx:0,fy:i%2?-150:150,kind:'column'}));
+    flowAt(.68,560,84);
+  }else{ // mixed
+    flowAt(.3,720,84);flowAt(.66,660,96);
+    currents.push({x:Math.round(L*.16),y:WATER+200,w:520,h:200,fx:-52,fy:0,kind:'slow'});
+    colAt(.48,148);
   }
   // final clear approach: talisman arc rising to the beacon
   for(let i=0;i<5;i++){const t=i/4;addTal(L-780+i*130,lerp(WATER+210,WATER+42,t)+Math.sin(t*3)*14,false);}
@@ -182,9 +256,10 @@ function buildRoute(id){
      offsets. Debris count is always preserved. */
   const wallRects=[];
   walls.forEach(w=>{
-    wallRects.push({x:w.x,y:WALL_TOP,w:w.w,h:(w.mainY-w.mainH/2)-WALL_TOP});
-    wallRects.push({x:w.x,y:w.mainY+w.mainH/2,w:w.w,h:(w.shortY-w.shortH/2)-(w.mainY+w.mainH/2)});
-    wallRects.push({x:w.x,y:w.shortY+w.shortH/2,w:w.w,h:(H+10)-(w.shortY+w.shortH/2)});
+    const gaps=[[w.mainY-w.mainH/2,w.mainY+w.mainH/2],[w.shortY-w.shortH/2,w.shortY+w.shortH/2]].sort((a,b)=>a[0]-b[0]);
+    let cur=WALL_TOP;
+    gaps.forEach(g=>{if(g[0]>cur)wallRects.push({x:w.x,y:cur,w:w.w,h:g[0]-cur});cur=Math.max(cur,g[1]);});
+    if(cur<H+10)wallRects.push({x:w.x,y:cur,w:w.w,h:(H+10)-cur});
   });
   const rectHit=(a,b,m)=>a.x-m<b.x+b.w&&a.x+a.w+m>b.x&&a.y-m<b.y+b.h&&a.y+a.h+m>b.y;
   obstacles.forEach((o,i)=>{
@@ -214,21 +289,62 @@ function buildRoute(id){
     }
     placedDebris.push(debrisEnv(d));
   });
-  const checkpoints=[{x:Math.round(L*0.33),y:WATER+96,active:false},{x:Math.round(L*0.66),y:WATER+96,active:false}];
-  return {id:id,meta:meta,length:L,obstacles:obstacles,talismans:talismans,debris:debris,currents:currents,
-    barricades:barricades,walls:walls,checkpoints:checkpoints,guide:guide,enemies:buildEnemies(id),
+  /* Checkpoints snap to the nearest clear guide point, so a respawn can never
+     be lodged inside an obstacle, wall segment, barricade or debris envelope. */
+  const guideYAt=x=>{
+    let y=WATER+120;
+    for(let i=0;i<guide.length-1;i++){
+      const a=guide[i],b=guide[i+1];
+      if(x>=a.x&&x<=b.x){y=b.x>a.x?lerp(a.y,b.y,(x-a.x)/(b.x-a.x)):a.y;break;}
+      if(x<a.x){y=a.y;break;}
+      y=b.y;
+    }
+    return clamp(y,WATER+64,H-64);
+  };
+  const spawnClear=(sx,sy)=>{
+    const box={x:sx-78,y:sy-78,w:156,h:156};
+    if(statics.some(s2=>rectHit(box,s2,0)))return false;
+    if(placedDebris.some(e=>rectHit(box,e,0)))return false;
+    return true;
+  };
+  const checkpoints=(lv.cps||[.4,.7]).map(f=>{
+    const x0=Math.round(L*f);
+    for(const dx of [0,-90,90,-180,180,-270,270,-360,360,-450,450]){
+      const sx=clamp(x0+dx,300,L-400),sy=guideYAt(sx);
+      if(spawnClear(sx-30,sy))return {x:sx,y:sy,spawnX:sx-30,spawnY:sy,active:false};
+    }
+    return {x:x0,y:WATER+96,spawnX:x0-30,spawnY:WATER+130,active:false};
+  });
+  /* Harmless ambient fish: deterministic anchors + precomputed school offsets.
+     Drawn behind obstacles/hero, culled by viewport, no collision or damage. */
+  const ambient=[];
+  const koiN=lv.theme==='village'?9:(lv.theme==='reef'?7:6);
+  for(let i=0;i<koiN;i++){
+    ambient.push({type:'koi',x:600+rnd()*(L-1400),y:WATER+90+rnd()*(H-WATER-170),
+      phase:rnd()*6.28,speed:16+rnd()*18,amp:50+rnd()*90,scale:.75+rnd()*.45});
+  }
+  for(let sIdx=0;sIdx<3;sIdx++){
+    const school={type:'anchovy',x:800+rnd()*(L-1800),y:WATER+110+rnd()*(H-WATER-200),
+      phase:rnd()*6.28,speed:22+rnd()*16,amp:70+rnd()*80,offsets:[]};
+    for(let i=0;i<7;i++)school.offsets.push({dx:(rnd()-.5)*150,dy:(rnd()-.5)*56,scale:.7+rnd()*.6,phase:rnd()*6.28});
+    ambient.push(school);
+  }
+  return {id:lv.id,theme:lv.theme,levelNum:lv.num,meta:meta,length:L,obstacles:obstacles,talismans:talismans,debris:debris,currents:currents,
+    barricades:barricades,walls:walls,checkpoints:checkpoints,guide:guide,ambient:ambient,enemies:buildEnemies(lv),
     beacon:{x:L-138,y:WATER+14},total:talismans.length};
 }
 
 /* ---------- game state ---------- */
 let screen='menu';
-let heroId='genzo',routeId='village';
-let route=buildRoute('village');
+let heroId='genzo',routeId='l1';
+let selectedLevelNum=currentLevelNum(); /* briefing selection on the map (may be locked) */
+let route=buildRoute('l1');
 let player=null,particles=[],scanFx=null,shake=0,shakePitch=0;
 let elapsed=0,camX=0,startToken=0,settingsReturn='menu',endMode='won',thudTimer=0,bubbleTimer=0,splashTimer=0,previewMode=true;
 let lastTs=0; /* frame clock; reset when play (re)starts so pauses never turn into catch-up time */
 let respawn={x:150,y:WATER+120};
 function resetPlayer(tx,ty){
+  if(!isHeroUnlocked(heroId))heroId='genzo'; /* locked heroes can be viewed, never equipped */
   const h=HEROES[heroId];
   player={x:tx||150,y:ty||WATER+120,vx:0,vy:0,hp:h.maxHp,invuln:1.2,cooldown:0,dashTimer:0,scanTimer:0,
     pitch:0,swimPhase:0,airborne:false,collected:0,caches:0,breaks:0,thud:0,dead:false};
@@ -243,12 +359,19 @@ function computeScore(){
   return sc;
 }
 function __tideState(){
+  const lv=LEVEL_BY_ID[routeId];
   return {screen:screen,hero:heroId,route:routeId,x:player?Math.round(player.x):0,y:player?Math.round(player.y):0,
     hp:player?player.hp:0,collectibles:player?player.collected:0,elapsed:+elapsed.toFixed(2),
     enemies:route.enemies?route.enemies.length:0,
     cooldown:player?+Math.max(0,player.cooldown).toFixed(2):0,state:screen,
     viewWidth:Math.round(viewWidth),camX:Math.round(camX),scaleCss:+scaleCss.toFixed(3),
     fullscreen:!!(document.fullscreenElement||document.webkitFullscreenElement),
+    level:lv?lv.num:0,levelNum:lv?lv.num:0,levelsTotal:LEVELS.length,levelName:lv?lv.name:'',
+    selectedLevel:selectedLevelNum,completed:campaign.completed,campaignCompleted:campaign.completed,
+    unlockedLevels:campaign.completed+1>LEVELS.length?LEVELS.length:campaign.completed+1,
+    heroesUnlocked:unlockedHeroIds(),
+    heroUnlocked:{genzo:isHeroUnlocked('genzo'),aya:isHeroUnlocked('aya'),ren:isHeroUnlocked('ren')},
+    theme:route.theme||null,
     best:bests[routeId]?Object.assign({},bests[routeId]):null};
 }
 window.__tideState=__tideState;
@@ -658,6 +781,8 @@ function resolveCollisions(t){
 /* ---------- underwater enemies ---------- */
 function enemyPatrolCenter(e,t){
   if(e.type==='eel')return {x:e.x+Math.sin(t*e.speed+e.phase)*e.amp,y:e.y+Math.sin(t*e.speed*2.6+e.phase*1.7)*9};
+  if(e.type==='barracuda')return {x:e.x+Math.sin(t*e.speed+e.phase)*e.amp,y:e.y+Math.sin(t*e.speed*2.2+e.phase*1.3)*10};
+  if(e.type==='lionfish')return {x:e.x+Math.sin(t*e.speed*0.6+e.phase)*18,y:e.y+Math.sin(t*e.speed+e.phase)*e.amp};
   return {x:e.x+Math.sin(t*e.speed*0.7+e.phase)*16,y:e.y+Math.sin(t*e.speed+e.phase)*e.amp};
 }
 function enemyCenter(e,t){
@@ -783,7 +908,7 @@ function updatePlayer(dt,t){
   // checkpoints
   route.checkpoints.forEach(cp=>{
     if(!cp.active&&player.x>=cp.x){
-      cp.active=true;respawn={x:cp.x-30,y:WATER+130};
+      cp.active=true;respawn={x:(typeof cp.spawnX==='number'?cp.spawnX:cp.x-30),y:(typeof cp.spawnY==='number'?cp.spawnY:WATER+130)};
       burst(cp.x,cp.y,16,'#ffd98f','spark',180);playSound('pickup');announce('Контрольный фонарь зажжён');
     }
   });
@@ -1108,23 +1233,85 @@ function drawBarricade(b,cam){
   ctx.strokeStyle='rgba(32,20,10,.7)';ctx.lineWidth=2;ctx.stroke();
   ctx.restore();
 }
+/* Kelp curtain (v9): one unified organic mass filling the shortcut gap.
+   Closed: wallSegments() contains the short gap inside the rock segment below
+   or above the main gap, so collision is the FULL segment polygon. The curtain
+   paints dense overlapping leaf blades clipped to that exact segment polygon
+   over the gap band only — the blocked silhouette matches collision everywhere.
+   Revealed: wallSegments() splits there, no stone is painted in the band, and
+   only a small far-side leaf tuft + soft glow remain beside the clear opening. */
 function drawWall(w,cam,t){
   const x=w.x-cam;if(x<-120||x>viewWidth+120)return;
-  wallSegments(w).forEach(s=>{
+  const kind=(route.theme==='reef'||(route.meta&&route.meta.theme==='reef'))?'coral':'rock';
+  const segs=wallSegments(w);
+  segs.forEach(s=>{
     const mode=wallMode(s);
-    drawStoneAt(x,s,mode,route.id==='reef'?'coral':'rock',mode==='down');
+    drawStoneAt(x,s,mode,kind,mode==='down');
   });
-  // kelp curtain on the shortcut gap
   const gy=w.shortY-w.shortH/2,gx=x+w.w/2;
-  ctx.save();ctx.strokeStyle=w.revealed?'rgba(120,170,140,.35)':'rgba(70,140,100,.9)';ctx.lineWidth=4;ctx.lineCap='round';
-  for(let i=0;i<5;i++){
-    const kx=gx-20+i*10,sway=Math.sin(t*2+i*1.4)*7;
-    ctx.beginPath();ctx.moveTo(kx,gy);ctx.quadraticCurveTo(kx+sway,gy+w.shortH/2,kx-sway,gy+w.shortH);ctx.stroke();
-  }
-  ctx.restore();
-  if(screen==='playing'&&heroId==='aya'&&!w.revealed){
-    ctx.fillStyle='rgba(255,244,200,.75)';ctx.font='700 12px system-ui';ctx.textAlign='center';
-    ctx.fillText('?',gx,w.shortY+4);
+  const seed=Math.round(w.x*0.731+w.shortY*1.317);
+  if(!w.revealed){
+    const seg=segs.find(s=>s.y<gy+w.shortH&&s.y+s.h>gy);
+    ctx.save();
+    if(seg){ // clip to the exact collision polygon of the covering segment
+      tracePolyPath(x,seg.y,seg.w,seg.h,stonePoints(seg,wallMode(seg),stoneSeed(seg)));
+      ctx.clip();
+    }
+    // opaque tangled base mass over the whole gap band (never see-through lines)
+    ctx.fillStyle='rgba(16,46,32,.96)';
+    ctx.fillRect(x-8,gy-6,w.w+16,w.shortH+12);
+    // overlapping wavy leaf blades: filled tapered shapes, dark seaweed + teal edges
+    for(let i=0;i<14;i++){
+      const fx=x-4+(i%5)*(w.w/4)+((hash(seed+i*3.7)-.5)*8);
+      const fy=gy-8+hash(seed+i*7.1)*(w.shortH+16);
+      const len=34+hash(seed+i*5.3)*44,wid=11+hash(seed+i*9.7)*10;
+      const sway=Math.sin(t*1.6+i*1.35+seed)*4;
+      const ang=(hash(seed+i*4.9)-.5)*1.5;
+      ctx.save();ctx.translate(fx,fy);ctx.rotate(ang+Math.PI/2);
+      ctx.beginPath();
+      ctx.moveTo(0,-len/2);
+      ctx.quadraticCurveTo(wid*0.7,-len*0.1+sway,0,len/2);
+      ctx.quadraticCurveTo(-wid*0.7,len*0.1+sway,0,-len/2);
+      ctx.closePath();
+      ctx.fillStyle=i%3?'rgba(22,66,40,.95)':'rgba(30,84,50,.95)';
+      ctx.fill();
+      ctx.strokeStyle='rgba(94,178,150,.55)';ctx.lineWidth=1.6;ctx.stroke();
+      ctx.restore();
+    }
+    // anchored knot clumps where the curtain meets the rock above and below
+    [gy-4,gy+w.shortH+4].forEach((ay,ai)=>{
+      for(let i=0;i<5;i++){
+        const kx=x+6+i*(w.w-12)/4+((hash(seed+ai*31+i*6.1)-.5)*6);
+        ctx.fillStyle=ai?'rgba(18,52,34,.98)':'rgba(24,60,38,.98)';
+        ctx.beginPath();ctx.ellipse(kx,ay,12+hash(seed+i*8.3)*7,8+hash(seed+i*3.9)*4,(hash(seed+i)-.5)*.8,0,6.29);ctx.fill();
+      }
+    });
+    ctx.restore();
+    // brief label when the player can actually reach this curtain
+    if(screen==='playing'&&player&&Math.abs(player.x-(w.x+w.w/2))<900&&x>-60&&x<viewWidth+60){
+      ctx.save();
+      ctx.font='700 12px system-ui';ctx.textAlign='center';
+      const label='Заросли';
+      const tw=ctx.measureText?ctx.measureText(label).width:52;
+      ctx.fillStyle='rgba(10,34,24,.82)';
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(gx-tw/2-9,gy-24,tw+18,19,9);else ctx.rect(gx-tw/2-9,gy-24,tw+18,19);
+      ctx.fill();
+      ctx.fillStyle='#cfe8c8';ctx.fillText(label,gx,gy-10);
+      ctx.restore();
+    }
+  }else{
+    // opened: a small unobtrusive far-side leaf tuft and glow; the passage stays visibly clear
+    ctx.save();
+    ctx.strokeStyle='rgba(80,150,110,.75)';ctx.lineWidth=3.4;ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const bx=x+w.w+7,by=gy+w.shortH-10-i*4;
+      ctx.beginPath();ctx.moveTo(bx,by);
+      ctx.quadraticCurveTo(bx+9,by-8,bx+16,by-14-i*3);ctx.stroke();
+    }
+    ctx.fillStyle='rgba(140,220,190,.28)';
+    ctx.beginPath();ctx.ellipse(gx,w.shortY,20,34,0,0,6.29);ctx.fill();
+    ctx.restore();
   }
 }
 function drawDebris(d,cam){
@@ -1200,6 +1387,65 @@ function drawFallbackJelly(e,t){
   ctx.strokeStyle='rgba(190,90,150,.9)';ctx.lineWidth=4;
   ctx.beginPath();ctx.moveTo(-6,10);ctx.quadraticCurveTo(-10,22,-4,30);ctx.moveTo(6,10);ctx.quadraticCurveTo(10,22,4,30);ctx.stroke();
 }
+function drawFallbackBarracuda(e,t){
+  /* sleek silver dart, pointed snout, forked tail, dark lateral stripe */
+  ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(76,0);ctx.lineTo(38,-9);ctx.quadraticCurveTo(-18,-13,-58,-8);
+  ctx.lineTo(-74,-17);ctx.lineTo(-66,0);ctx.lineTo(-74,17);ctx.lineTo(-58,8);
+  ctx.quadraticCurveTo(-18,13,38,9);ctx.closePath();
+  const g=safeGradient(-74,-14,76,14);
+  if(g){g.addColorStop(0,'#6d8894');g.addColorStop(.5,'#b9cdd2');g.addColorStop(1,'#8fa8ac');ctx.fillStyle=g;}
+  else ctx.fillStyle='#9fb8bc';
+  ctx.fill();ctx.strokeStyle='#24343a';ctx.lineWidth=2.4;ctx.stroke();
+  ctx.fillStyle='#3d5a66';
+  ctx.beginPath();ctx.moveTo(-6,-10);ctx.lineTo(10,-24);ctx.lineTo(22,-9);ctx.closePath();ctx.fill(); // dorsal
+  ctx.beginPath();ctx.moveTo(-52,-8);ctx.lineTo(-62,-18);ctx.lineTo(-38,-9);ctx.closePath();ctx.fill(); // rear fin
+  ctx.fillStyle='rgba(36,52,58,.8)';ctx.fillRect(-52,-3,108,4); // lateral stripe
+  ctx.fillStyle='#eef6f2';ctx.beginPath();ctx.arc(56,-3,4.6,0,6.29);ctx.fill();
+  ctx.fillStyle='#10181c';ctx.beginPath();ctx.arc(57,-3,2.3,0,6.29);ctx.fill();
+  if(e.mode==='tele'){ // open jaw + teeth: readable fast-dash warning inside the dashed ring
+    ctx.fillStyle='#7a2e22';ctx.beginPath();
+    ctx.moveTo(76,0);ctx.lineTo(52,7+Math.sin(t*22)*1.5);ctx.lineTo(66,1);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#f2ead2';ctx.lineWidth=1.6;
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(58+i*6,2);ctx.lineTo(60+i*6,6);ctx.stroke();}
+  }
+}
+function drawFallbackLionfish(e,t){
+  /* banded spines and fan fins: slower, unmistakably venomous silhouette */
+  const flare=e.mode==='tele'?1.22:1;
+  ctx.lineCap='round';
+  // tail fan
+  ctx.strokeStyle='rgba(232,139,74,.9)';ctx.lineWidth=3.4;
+  for(let i=-2;i<=2;i++){
+    ctx.beginPath();ctx.moveTo(-24,2);
+    ctx.quadraticCurveTo(-38,i*7,-52*flare,i*11*flare+Math.sin(t*3+i+e.phase)*2);ctx.stroke();
+  }
+  // dorsal spines
+  ctx.strokeStyle='#e8d9b8';ctx.lineWidth=2.6;
+  for(let i=0;i<7;i++){
+    const bx=-20+i*8,by=-10-i*1.4,len=(16+((i*5)%9))*flare;
+    ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx-4,by-len);ctx.stroke();
+    ctx.fillStyle='#e88b4a';ctx.beginPath();ctx.arc(bx-4,by-len,2,0,6.29);ctx.fill();
+  }
+  // body
+  ctx.beginPath();ctx.ellipse(0,0,32,20,0,0,6.29);
+  ctx.fillStyle='#c96f3a';ctx.strokeStyle='#5e2f14';ctx.lineWidth=2.4;ctx.fill();ctx.stroke();
+  ctx.save();ctx.beginPath();ctx.ellipse(0,0,32,20,0,0,6.29);ctx.clip();
+  ctx.fillStyle='#f0dcb8';
+  [-18,-6,6,18].forEach(bx=>{ctx.beginPath();ctx.ellipse(bx,-2,6,21,0.25,0,6.29);ctx.fill();});
+  ctx.fillStyle='rgba(120,52,20,.55)';ctx.fillRect(-32,8,64,9);
+  ctx.restore();
+  // pectoral fan
+  ctx.strokeStyle='rgba(240,190,120,.95)';ctx.lineWidth=2.6;
+  for(let i=-2;i<=2;i++){
+    ctx.beginPath();ctx.moveTo(10,8);
+    ctx.quadraticCurveTo(24,14+i*4,34*flare,20+i*9*flare);ctx.stroke();
+  }
+  ctx.fillStyle='#fff3d8';ctx.beginPath();ctx.arc(20,-5,4.4,0,6.29);ctx.fill();
+  ctx.fillStyle='#241408';ctx.beginPath();ctx.arc(21,-5,2.2,0,6.29);ctx.fill();
+  if(e.mode==='tele'){ctx.fillStyle='#8a3524';ctx.beginPath();ctx.arc(30,4,4+Math.sin(t*18)*1.2,0,6.29);ctx.fill();}
+}
 function drawFitted(img,boxW,boxH,fitBy){
   let dw,dh;
   if(fitBy==='w'){dw=boxW;dh=boxW*img.naturalHeight/img.naturalWidth;}
@@ -1221,12 +1467,81 @@ function drawEnemy(e,cam,t){
     ctx.scale(flip,1);ctx.rotate(tilt);
     if(imgLoaded(enemyImgs.eel))drawFitted(enemyImgs.eel,k.boxW,k.boxH,'w');
     else drawFallbackEel(e,t);
+  }else if(e.type==='barracuda'){
+    let flip=1,tilt=0;
+    if(e.mode==='tele'||e.mode==='charge'){flip=e.dirX<0?-1:1;tilt=clamp(e.dirY*(flip>0?0.28:-0.28),-0.28,0.28);}
+    else{const vx=Math.cos(t*e.speed+e.phase);flip=vx<0?-1:1;tilt=Math.sin(t*e.speed*2.2+e.phase*1.3)*0.05;}
+    ctx.scale(flip,1);ctx.rotate(tilt);
+    if(imgLoaded(enemyImgs.barracuda))drawFitted(enemyImgs.barracuda,k.boxW,k.boxH,'w');
+    else drawFallbackBarracuda(e,t);
+  }else if(e.type==='lionfish'){
+    const inflate=e.mode==='tele'?1+Math.sin(t*13+e.phase)*0.09:(e.mode==='charge'?1.12:1+Math.sin(t*2+e.phase)*0.03);
+    const tilt=(e.mode==='tele'||e.mode==='charge')?clamp(e.dirX*0.14,-0.14,0.14):Math.sin(t*e.speed+e.phase)*0.05;
+    ctx.rotate(tilt);ctx.scale(inflate,1-(inflate-1)*0.4);
+    if(imgLoaded(enemyImgs.lionfish))drawFitted(enemyImgs.lionfish,k.boxW,k.boxH,'fit');
+    else drawFallbackLionfish(e,t);
   }else{
     const inflate=e.mode==='tele'?1+Math.sin(t*16+e.phase)*0.1:(e.mode==='charge'?0.9:1+Math.sin(t*2.2+e.phase)*0.04);
     const tilt=(e.mode==='tele'||e.mode==='charge')?clamp(e.dirX*0.16,-0.16,0.16):Math.sin(t*e.speed+e.phase)*0.06;
     ctx.rotate(tilt);ctx.scale(inflate,1-(inflate-1)*0.55);
     if(imgLoaded(enemyImgs.jelly))drawFitted(enemyImgs.jelly,k.boxW,k.boxH,'h');
     else drawFallbackJelly(e,t);
+  }
+  ctx.restore();
+}
+function drawAmbientFish(cam,t){
+  if(!route.ambient)return;
+  const koiImg=ambientImgs.koi,anchImg=ambientImgs.anchovy;
+  const koiLoaded=imgLoaded(koiImg),anchLoaded=imgLoaded(anchImg);
+  ctx.save();
+  for(const a of route.ambient){
+    const ax=a.x+Math.sin(t*a.speed*0.02+a.phase)*a.amp;
+    const sx=ax-cam;
+    if(a.type==='koi'){
+      if(sx<-110||sx>viewWidth+110)continue; // viewport culling
+      const dir=Math.cos(t*a.speed*0.02+a.phase)>=0?1:-1;
+      const y=a.y+Math.sin(t*0.9+a.phase)*7;
+      ctx.save();ctx.translate(sx,y);ctx.scale(dir*a.scale,a.scale);
+      ctx.globalAlpha=0.62;
+      if(koiLoaded){
+        const bw=86,bh=bw*koiImg.naturalHeight/koiImg.naturalWidth;
+        ctx.drawImage(koiImg,-bw/2,-bh/2,bw,bh);
+      }else{
+        const wag=Math.sin(t*4+a.phase)*4;
+        ctx.beginPath(); // tail
+        ctx.moveTo(-26,0);ctx.lineTo(-44,-13+wag);ctx.lineTo(-40,0);ctx.lineTo(-44,13+wag);ctx.closePath();
+        ctx.fillStyle='rgba(232,120,52,.85)';ctx.fill();
+        ctx.beginPath(); // body
+        ctx.ellipse(0,0,32,13,0,0,6.29);
+        ctx.fillStyle='rgba(240,130,60,.9)';ctx.fill();ctx.strokeStyle='rgba(120,50,16,.6)';ctx.lineWidth=1.6;ctx.stroke();
+        ctx.fillStyle='rgba(250,240,220,.85)';
+        ctx.beginPath();ctx.ellipse(6,-3,10,6,0.4,0,6.29);ctx.fill();
+        ctx.beginPath();ctx.ellipse(-12,4,8,5,-0.3,0,6.29);ctx.fill();
+        ctx.fillStyle='rgba(30,18,8,.9)';ctx.beginPath();ctx.arc(24,-2,2.2,0,6.29);ctx.fill();
+      }
+      ctx.restore();
+    }else{ // anchovy school: tiny subdued silhouettes, precomputed offsets
+      if(sx<-220||sx>viewWidth+220)continue;
+      const dir=Math.cos(t*a.speed*0.02+a.phase)>=0?1:-1;
+      ctx.globalAlpha=0.5;
+      for(const o of a.offsets){
+        const fx=sx+o.dx*dir,fy=a.y+o.dy+Math.sin(t*2.2+o.phase+a.phase)*3;
+        if(fx<-40||fx>viewWidth+40)continue;
+        ctx.save();ctx.translate(fx,fy);ctx.scale(dir*o.scale,o.scale);
+        if(anchLoaded){
+          const bw=34,bh=bw*anchImg.naturalHeight/anchImg.naturalWidth;
+          ctx.drawImage(anchImg,-bw/2,-bh/2,bw,bh);
+        }else{
+          ctx.beginPath();
+          ctx.moveTo(13,0);ctx.quadraticCurveTo(2,-4.5,-9,-2);ctx.lineTo(-14,-6);ctx.lineTo(-12,0);ctx.lineTo(-14,6);ctx.lineTo(-9,2);
+          ctx.quadraticCurveTo(2,4.5,13,0);ctx.closePath();
+          ctx.fillStyle='rgba(165,195,205,.85)';ctx.fill();
+          ctx.fillStyle='rgba(40,60,66,.9)';ctx.beginPath();ctx.arc(8,-1,1.4,0,6.29);ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.globalAlpha=1;
+    }
   }
   ctx.restore();
 }
@@ -1454,7 +1769,7 @@ function render(t){
   const noShake=shakeSuppressed();
   const shx=!noShake&&shake?(Math.random()-0.5)*shake:0,shy=!noShake&&shake?(Math.random()-0.5)*shake:0;
   ctx.translate(shx,shy);
-  const worldImg=worldImgs[route.id];
+  const worldImg=worldImgs[route.theme||route.meta.theme];
   const worldLoaded=imgLoaded(worldImg);
   if(worldLoaded){
     // Underfill only covers shake overscan; the painted parallax bands are the visible art.
@@ -1484,6 +1799,7 @@ function render(t){
     for(let i=s0;i<s0+swN;i++){const x=i*swSeg-camX*0.8+hash(i*4.4)*70;if(x>-40&&x<viewWidth+40)drawSeaweed(x,H-12,1+hash(i)*0.5,i*1.7,'rgba(52,102,84,.55)');}
   }
   drawCurrents(camX,t);
+  drawAmbientFish(camX,t); // harmless koi/anchovies behind obstacles and hero
   drawStartDock(camX);
   route.checkpoints.forEach(cp=>drawCheckpoint(cp,camX,t));
   drawLighthouse(camX,t);
@@ -1503,7 +1819,7 @@ function render(t){
     for(let i=f0;i<f0+fN;i++){const x=i*fSeg-camX*1.12+hash(i*6.3)*260;if(x>-50&&x<viewWidth+50&&hash(i*8.9)>0.45)drawSeaweed(x,H+4,1.5,i*2.9,'rgba(24,52,44,.75)');}
   }
   // storm rain
-  if(route.id==='storm'){
+  if(route.theme==='storm'){
     ctx.save();ctx.strokeStyle='rgba(220,232,228,.4)';ctx.lineWidth=1.6;
     for(let i=0;i<42;i++){const rx=(hash(i*11.3)*viewWidth + t*260*(0.5+hash(i*3)))%(viewWidth+80)-40;
       const ry=(hash(i*7.7)*H + t*620)%H;
@@ -1551,18 +1867,87 @@ function updateHUD(force){
     hudCache.nearShown=false;$('goalToast').classList.add('hidden');
   }
 }
-function refreshBestLabels(){
-  ROUTE_ORDER.forEach(id=>{
-    const b=bests[id];
-    $('best-'+id).textContent=b?('Рекорд: '+b.score+' очков · '+fmtTime(b.time)+' · '+b.talismans+' талисманов'):'Рекорд: —';
+/* ---------- campaign map UI ---------- */
+function levelByNum(n){return LEVELS[clamp(n|0,1,LEVELS.length)-1];}
+function renderMapNodes(){
+  const map=$('campaignMap');if(!map)return;
+  document.querySelectorAll('.camp-node').forEach(node=>{
+    const n=+node.getAttribute('data-level');
+    const unlocked=isLevelUnlocked(n);
+    const done=campaign.completed>=n;
+    const current=n===currentLevelNum()&&campaign.completed<LEVELS.length;
+    node.classList.toggle('completed',done);
+    node.classList.toggle('current',current);
+    node.classList.toggle('locked',!unlocked);
+    node.classList.toggle('selected',n===selectedLevelNum);
+    node.setAttribute('aria-disabled',unlocked?'false':'true');
+    const lv=levelByNum(n);
+    node.setAttribute('aria-label',unlocked?
+      ('Уровень '+n+': '+lv.name+(done?', пройден':current?', текущий':'')):
+      ('Уровень '+n+': '+lv.name+', закрыт. Сначала пройдите уровень '+(n-1)+'.'));
+    const st=node.querySelector('.node-state');
+    if(st)st.textContent=done?'✓':(!unlocked?'🔒':'●');
   });
 }
+function updateCampaignUI(){
+  const prog=$('campaignProgress');
+  if(prog)prog.textContent=campaign.completed>=LEVELS.length?
+    'Кампания завершена: все 10 уровней пройдены.':
+    'Пройдено уровней: '+campaign.completed+' из 10 · открыт уровень '+currentLevelNum()+' · Ая — после 3-го, Рэн — после 6-го';
+  const lv=levelByNum(selectedLevelNum);
+  const locked=!isLevelUnlocked(lv.num);
+  const tt=$('levelBriefTitle');if(tt)tt.textContent='Уровень '+lv.num+': '+lv.name;
+  const bt=$('levelBriefText');
+  if(bt)bt.textContent=locked?
+    ('🔒 Закрыто. Сначала пройдите уровень '+(lv.num-1)+' «'+LEVELS[lv.num-2].name+'». '+lv.brief):lv.brief;
+  const bm=$('levelBriefMeta');
+  if(bm)bm.textContent=THEMES[lv.theme].name+' · длина пути '+lv.length+' · враги: '+lv.enemyPattern;
+  const bb=$('levelBest');
+  if(bb){const b=bests[lv.id];bb.textContent=b?('Рекорд уровня: '+b.score+' очков · '+fmtTime(b.time)+' · '+b.talismans+' талисманов'):'Рекорд уровня: —';}
+  const start=$('startBtn');
+  if(start){
+    start.disabled=locked;
+    start.textContent=locked?'Уровень закрыт':'В путь — к маяку';
+    start.setAttribute('aria-disabled',locked?'true':'false');
+  }
+  renderMapNodes();
+}
+function refreshBestLabels(){updateCampaignUI();} /* legacy name kept for internal callers */
+function selectLevel(num){
+  selectedLevelNum=clamp(num|0,1,LEVELS.length);
+  const lv=levelByNum(selectedLevelNum);
+  if(isLevelUnlocked(lv.num)){
+    routeId=lv.id;
+    buildPreview();
+  }
+  syncCards();
+  if(!isLevelUnlocked(lv.num))announce('Уровень '+lv.num+' закрыт. Сначала пройдите уровень '+(lv.num-1)+'.');
+  else announce('Выбран уровень '+lv.num+': '+lv.name);
+}
+function equipHero(id){
+  if(!isHeroUnlocked(id)){
+    const h=HEROES[id];
+    const note=$('heroLockNote');
+    if(note&&h)note.textContent='🔒 '+h.name+': '+h.unlockText+'. Пока героя можно только посмотреть.';
+    if(h)announce(h.name+' пока закрыт: '+h.unlockText);
+    return false;
+  }
+  heroId=id;
+  const note=$('heroLockNote');if(note)note.textContent='';
+  if(screen==='menu'||screen==='select')resetPlayer();
+  return true;
+}
 function updateSelectSummary(){
-  $('selectSummary').textContent=HEROES[heroId].name+' · '+ROUTE_META[routeId].name;
+  const lv=levelByNum(selectedLevelNum);
+  const locked=!isLevelUnlocked(lv.num);
+  const sel=$('selectSummary');if(!sel)return;
+  sel.textContent=locked?
+    (HEROES[heroId].name+' · уровень '+lv.num+' закрыт'):
+    (HEROES[heroId].name+' · уровень '+lv.num+' «'+lv.name+'»');
   $('abilityLabel').textContent=HEROES[heroId].abilityLabel;
   $('abilityLabelDesktop').textContent=HEROES[heroId].abilityLabel;
-  const b=bests[routeId];
-  $('selectSummary').textContent+=b?(' · рекорд '+b.score):' · рекорд пока пуст';
+  const b=locked?null:bests[lv.id];
+  sel.textContent+=b?(' · рекорд '+b.score):' · рекорд пока пуст';
 }
 
 /* ---------- screens ---------- */
@@ -1598,7 +1983,7 @@ function showScreen(name){
     const firstFocus={menu:'playBtn',select:'startBtn',settings:'volumeRange',paused:'resumeBtn',won:'nextBtn',lost:'nextBtn'};
     let target=firstFocus[name]?$(firstFocus[name]):null;
     const scrEl=$(screens[name]);
-    if(scrEl&&(!target||target.classList.contains('hidden'))){
+    if(scrEl&&(!target||target.classList.contains('hidden')||target.disabled)){
       target=Array.from(scrEl.querySelectorAll('button,input')).find(el=>!el.disabled&&!el.classList.contains('hidden'))||target;
     }
     if(target&&target.focus){try{target.focus({preventScroll:true});}catch(err){target.focus();}}
@@ -1612,7 +1997,19 @@ function goHome(){
   showScreen('menu');refreshBestLabels();
   $('goalToast').classList.add('hidden');$('hintToast').classList.add('hidden');
 }
+let pendingUnlockMsgs=[];
 function startGame(){
+  /* On the campaign map, start must follow the SELECTED level: reject a locked
+     selection even if the (disabled) start button is activated programmatically,
+     instead of falling through to the previously allowed routeId. */
+  if(screen==='select'){
+    const selLv=levelByNum(selectedLevelNum);
+    if(!selLv||!isLevelUnlocked(selLv.num)){announce('Уровень '+selLv.num+' закрыт. Сначала пройдите уровень '+(selLv.num-1)+'.');updateCampaignUI();return;}
+    routeId=selLv.id;
+  }
+  const lv=LEVEL_BY_ID[routeId];
+  if(!lv||!isLevelUnlocked(lv.num)){announce('Уровень закрыт. Сначала пройдите предыдущий уровень.');updateCampaignUI();return;}
+  if(!isHeroUnlocked(heroId)){heroId='genzo';}
   ensureAudio();previewMode=false;
   route=buildRoute(routeId);
   respawn={x:150,y:WATER+120};
@@ -1641,12 +2038,23 @@ function finishGame(){
   const sc=computeScoreWithFinish();
   const prev=bests[routeId];
   if(!prev||sc>prev.score){bests[routeId]={score:sc,time:Math.round(elapsed),talismans:player.collected};saveBests();}
+  /* Campaign advances ONLY on an actual win, only forward, never on replay. */
+  pendingUnlockMsgs=[];
+  const wonNum=LEVEL_BY_ID[routeId].num;
+  if(wonNum===campaign.completed+1){ /* strictly the next level; replays never advance */
+    const before=campaign.completed;
+    campaign.completed=wonNum;
+    saveCampaign();
+    if(before<3&&campaign.completed>=3)pendingUnlockMsgs.push('Открыта Ая: сонар открывает тайники и проходы в зарослях.');
+    if(before<6&&campaign.completed>=6)pendingUnlockMsgs.push('Открыт Рэн: большой прыжок у поверхности.');
+    if(campaign.completed>=LEVELS.length)pendingUnlockMsgs.push('Кампания завершена: все десять маяков зажжены!');
+  }
   burst(route.beacon.x,route.beacon.y,42,'#ffd166','spark',320);
   burst(player.x,player.y,30,'#9fe8d8','spark',240);
   populateEnd(true,sc);
   showScreen('won');
   refreshBestLabels();
-  announce('Маяк зажжён. Победа.');
+  announce('Маяк зажжён. Победа.'+(pendingUnlockMsgs.length?' '+pendingUnlockMsgs.join(' '):''));
 }
 function computeScoreWithFinish(){
   const sc=computeScore(); // screen still 'playing' here; add finish/time bonus directly
@@ -1661,11 +2069,15 @@ function defeat(){
 }
 function populateEnd(won,sc){
   endMode=won?'won':'lost';
-  $('endEyebrow').textContent=won?'Маяк зажжён':'Путь прерван';
-  $('endTitle').textContent=won?'Сигнал дошёл':'Не удалось в этот раз';
-  $('endText').textContent=won?
-    'Вы довезли сигнальный фонарь до маяка по маршруту «'+route.meta.name+'».':
+  const isFinal=won&&LEVEL_BY_ID[routeId]&&LEVEL_BY_ID[routeId].num>=LEVELS.length;
+  $('endEyebrow').textContent=isFinal?'Кампания завершена':(won?'Маяк зажжён':'Путь прерван');
+  $('endTitle').textContent=isFinal?'Все маяки зажжены':(won?'Сигнал дошёл':'Не удалось в этот раз');
+  let endTxt=won?
+    'Вы довезли сигнальный фонарь до маяка по уровню «'+route.meta.name+'».':
     'Акула устала, но контрольные фонари помнят путь. Продолжите с последнего зажжённого фонаря.';
+  if(won&&pendingUnlockMsgs.length)endTxt+=' '+pendingUnlockMsgs.join(' ');
+  if(isFinal)endTxt+=' Путь от Тихой пристани до Последнего маяка пройден целиком!';
+  $('endText').textContent=endTxt;
   $('resTime').textContent=fmtTime(elapsed);
   $('resTalismans').textContent=player.collected+' / '+route.total;
   $('resScore').textContent=sc;
@@ -1673,7 +2085,7 @@ function populateEnd(won,sc){
   $('resBest').textContent=b?(b.score+' · '+fmtTime(b.time)):'—';
   const next=$('nextBtn');
   if(won){
-    next.textContent=route.meta.next?'Следующий маршрут':'К выбору маршрутов';
+    next.textContent=isFinal?'К карте кампании':(route.meta.next?'Следующий уровень':'К карте кампании');
   }else{
     next.textContent='Продолжить с фонаря';
   }
@@ -1690,7 +2102,26 @@ function respawnAtCheckpoint(){
 /* ---------- wiring ---------- */
 function clickBtn(id,fn){$(id).addEventListener('click',()=>{ensureAudio();playSound('click');fn();});}
 clickBtn('startBtn',()=>startGame());
-clickBtn('playBtn',()=>{buildPreview();showScreen('select');});
+clickBtn('playBtn',()=>{selectedLevelNum=isLevelUnlocked(selectedLevelNum)?selectedLevelNum:currentLevelNum();routeId=levelByNum(selectedLevelNum).id;syncCards();buildPreview();showScreen('select');});
+/* campaign map nodes: built once, keyboard-accessible buttons */
+(function buildMapNodes(){
+  const map=$('campaignMap');if(!map)return;
+  LEVELS.forEach(lv=>{
+    const b=document.createElement('button');
+    b.type='button';b.className='camp-node';b.setAttribute('data-level',String(lv.num));
+    /* Node centers sit inside the chart's inner margin (--map-inset-x: 14px wide,
+       17px portrait) so edge nodes never clip; fractions match the SVG path
+       points (60/1000 .. 930/1000), which is inset by the same margin. */
+    b.style.left='calc(var(--map-inset-x, 14px) + (100% - 2 * var(--map-inset-x, 14px)) * '+(lv.map[0]/100)+')';
+    b.style.top=lv.map[1]+'%';
+    b.innerHTML='<span class="node-num">'+lv.num+'</span><span class="node-state">●</span>';
+    b.addEventListener('click',()=>{
+      ensureAudio();playSound('click');
+      selectLevel(lv.num);
+    });
+    map.appendChild(b);
+  });
+})();
 function buildPreview(){previewMode=true;route=buildRoute(routeId);respawn={x:150,y:WATER+120};resetPlayer();elapsed=0;}
 clickBtn('helpBtn',()=>showScreen('help'));
 clickBtn('settingsBtn',()=>{settingsReturn='menu';showScreen('settings');syncSettingsUI();});
@@ -1706,8 +2137,11 @@ clickBtn('endMenuBtn',()=>goHome());
 $('nextBtn').addEventListener('click',()=>{
   ensureAudio();playSound('click');
   if(endMode==='lost'){respawnAtCheckpoint();return;}
-  if(route.meta.next){routeId=route.meta.next;syncCards();startGame();}
-  else{buildPreview();showScreen('select');}
+  if(route.meta.next&&isLevelUnlocked(LEVEL_BY_ID[route.meta.next].num)){
+    routeId=route.meta.next;selectedLevelNum=LEVEL_BY_ID[routeId].num;syncCards();startGame();
+  }else{
+    selectedLevelNum=LEVEL_BY_ID[routeId].num;buildPreview();syncCards();showScreen('select');
+  }
 });
 document.querySelectorAll('[data-back]').forEach(el=>el.addEventListener('click',()=>{ensureAudio();playSound('click');goHome();}));
 function backFromSettings(){
@@ -1716,46 +2150,47 @@ function backFromSettings(){
   else goHome();
 }
 function syncCards(){
-  document.querySelectorAll('.hero-card').forEach(c=>{
-    const on=c.getAttribute('data-hero')===heroId;
+  if(!isHeroUnlocked(heroId))heroId='genzo';
+  document.querySelectorAll('.hero-card').forEach((c,i)=>{
+    const id=c.getAttribute('data-hero');
+    const unlocked=isHeroUnlocked(id);
+    const on=unlocked&&id===heroId;
     c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on?'true':'false');
+    c.classList.toggle('locked',!unlocked);
+    c.setAttribute('aria-disabled',unlocked?'false':'true');
+    if(!unlocked)c.setAttribute('aria-label',HEROES[id].name+', закрыт: '+HEROES[id].unlockText);
+    else c.removeAttribute('aria-label');
+    if(i===heroPage)c.classList.add('pager-active');
   });
-  document.querySelectorAll('.route-card').forEach(c=>{
-    const on=c.getAttribute('data-route')===routeId;
-    c.classList.toggle('selected',on);c.setAttribute('aria-pressed',on?'true':'false');
-  });
-  heroPage=Math.max(0,Object.keys(HEROES).indexOf(heroId));
-  routePage=Math.max(0,ROUTE_ORDER.indexOf(routeId));
   pagerApply();
+  updateCampaignUI();
   updateSelectSummary();
 }
-document.querySelectorAll('.hero-card').forEach(c=>c.addEventListener('click',()=>{
-  ensureAudio();playSound('click');heroId=c.getAttribute('data-hero');syncCards();
-  if(screen==='menu'||screen==='select')resetPlayer();
+document.querySelectorAll('.hero-card').forEach((c,i)=>c.addEventListener('click',()=>{
+  ensureAudio();playSound('click');
+  const id=c.getAttribute('data-hero');
+  heroPage=i; /* viewing a locked page is allowed; equipping is not */
+  if(equipHero(id)){syncCards();}
+  else{syncCards();}
 }));
-document.querySelectorAll('.route-card').forEach(c=>c.addEventListener('click',()=>{
-  ensureAudio();playSound('click');routeId=c.getAttribute('data-route');syncCards();buildPreview();
-}));
-/* ---------- phone portrait pagers (desktop keeps the 3-up rows) ---------- */
-let heroPage=0,routePage=0;
-const pagerSuppress={hero:0,route:0};
+/* ---------- phone portrait hero pager (desktop keeps the 3-up crew row) ----------
+   Turning pages may VIEW a locked hero, but only an unlocked hero is equipped. */
+let heroPage=0;
+const pagerSuppress={hero:0};
 function prefersReducedMotion(){try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){return false;}}
 function pagerApply(){
   document.querySelectorAll('.hero-card').forEach((c,i)=>c.classList.toggle('pager-active',i===heroPage));
-  document.querySelectorAll('.route-card').forEach((c,i)=>c.classList.toggle('pager-active',i===routePage));
   const hc=$('heroPagerCount');if(hc)hc.textContent=(heroPage+1)+' / 3';
-  const rc=$('routePagerCount');if(rc)rc.textContent=(routePage+1)+' / 3';
 }
 function turnPage(kind,dir){
-  const order=kind==='hero'?Object.keys(HEROES):ROUTE_ORDER;
-  let idx=(kind==='hero'?heroPage:routePage)+dir;
+  if(kind!=='hero')return;
+  const order=Object.keys(HEROES);
+  let idx=heroPage+dir;
   idx=((idx%order.length)+order.length)%order.length;
-  if(kind==='hero'){heroPage=idx;heroId=order[idx];}
-  else{routePage=idx;routeId=order[idx];}
+  heroPage=idx;
+  if(isHeroUnlocked(order[idx]))equipHero(order[idx]); /* locked: view only, heroId unchanged */
   syncCards();
-  if(kind==='route')buildPreview();
-  else if(screen==='menu'||screen==='select')resetPlayer();
-  const box=document.querySelector(kind==='hero'?'.cards.heroes':'.cards.routes');
+  const box=document.querySelector('.cards.heroes');
   if(box&&box.classList&&!prefersReducedMotion()){
     box.classList.remove('turn-next','turn-prev');
     void box.offsetWidth;
@@ -1769,8 +2204,6 @@ function bindPagerButton(id,kind,dir){
 }
 bindPagerButton('heroPrevBtn','hero',-1);
 bindPagerButton('heroNextBtn','hero',1);
-bindPagerButton('routePrevBtn','route',-1);
-bindPagerButton('routeNextBtn','route',1);
 function bindPagerSwipe(box,kind){
   if(!box||!box.addEventListener)return;
   let sx=0,sy=0,pid=null,horiz=false;
@@ -1802,7 +2235,6 @@ function bindPagerSwipe(box,kind){
   },true);
 }
 bindPagerSwipe(document.querySelector('.cards.heroes'),'hero');
-bindPagerSwipe(document.querySelector('.cards.routes'),'route');
 
 /* settings UI */
 function syncSettingsUI(){

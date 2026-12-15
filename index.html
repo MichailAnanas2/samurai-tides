@@ -6,7 +6,7 @@
 <title>Самураи прилива</title>
 <meta name="description" content="Довезите сигнальный фонарь до маяка через затопленный средневековый японский город.">
 <link rel="icon" href="assets/genzo.webp" type="image/webp">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="stage">
@@ -76,83 +76,91 @@
         <button type="button" class="btn btn-big" id="settingsBtn">Настройки</button>
         <button type="button" class="btn btn-big" id="fullscreenBtn" aria-label="Полноэкранный режим" aria-pressed="false">Во весь экран</button>
       </nav>
-      <p class="home-foot">Три героя · три маршрута · маяк в конце каждого пути</p>
+      <p class="home-foot">10 уровней кампании · герои открываются по пути · маяк в конце каждого уровня</p>
     </div>
   </section>
 
-  <!-- SELECT -->
+  <!-- SELECT / CAMPAIGN MAP -->
   <section id="screen-select" class="screen hidden" aria-labelledby="selectTitle">
     <div class="sheet sheet-wide">
       <div class="sheet-head">
         <div>
-          <h2 id="selectTitle">Выберите самурая и маршрут</h2>
-          <p class="sheet-sub">Все герои и маршруты доступны сразу. <span class="hint-desktop">Способность — на Пробел или кнопкой справа.</span><span class="hint-touch">Способность — кнопкой справа.</span></p>
+          <h2 id="selectTitle">Карта кампании</h2>
+          <p class="sheet-sub" id="campaignProgress">Пройдено уровней: 0 из 10</p>
+          <p class="sheet-sub map-legend"><span class="lg-done">✓ пройденный</span><span class="lg-current">● текущий</span><span class="lg-locked">🔒 закрытый — сначала предыдущий уровень</span> <span class="hint-desktop">Способность — на Пробел.</span><span class="hint-touch">Способность — кнопкой справа.</span></p>
         </div>
         <button type="button" class="btn btn-small" id="selectBackBtn">Назад</button>
       </div>
 
-      <div class="pager-nav" aria-label="Листалка героев">
-        <button type="button" class="pager-btn" id="heroPrevBtn" aria-label="Предыдущий герой">‹</button>
-        <span class="pager-count" id="heroPagerCount" aria-live="polite">1 / 3</span>
-        <button type="button" class="pager-btn" id="heroNextBtn" aria-label="Следующий герой">›</button>
+      <div class="campaign-map" id="campaignMap" role="group" aria-label="Уровни кампании: от Тихой пристани к Последнему маяку">
+        <svg class="map-chart" viewBox="0 0 1000 280" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M60,190 L160,101 L270,179 L380,90 L490,168 L600,84 L710,162 L810,95 L890,168 L930,73" fill="none" stroke="rgba(243,229,195,.45)" stroke-width="5" stroke-dasharray="13 11" stroke-linecap="round"/>
+          <path d="M60,190 L160,101 L270,179 L380,90 L490,168 L600,84 L710,162 L810,95 L890,168 L930,73" fill="none" stroke="rgba(233,168,58,.35)" stroke-width="2" stroke-linecap="round"/>
+          <g transform="translate(955,52)" fill="#ffe9bb">
+            <path d="M-10,38 L-5,-18 L5,-18 L10,38 Z" fill="#e6d3a8" stroke="#4a3419" stroke-width="2"/>
+            <rect x="-7" y="-30" width="14" height="13" fill="#ffdf9e" stroke="#4a2c08" stroke-width="2"/>
+            <path d="M-11,-30 L0,-42 L11,-30 Z" fill="#54402a"/>
+          </g>
+          <g stroke="rgba(243,229,195,.35)" stroke-width="2" fill="none">
+            <path d="M30,250 q14,-12 28,0 q14,12 28,0"/>
+            <path d="M880,240 q14,-12 28,0 q14,12 28,0"/>
+            <path d="M430,255 q12,-10 24,0 q12,10 24,0"/>
+          </g>
+        </svg>
+        <!-- level nodes are built by game.js (10 keyboard-accessible buttons) -->
       </div>
 
-      <div class="cards heroes" role="group" aria-label="Герои">
-        <button type="button" class="card hero-card selected" data-hero="genzo" aria-pressed="true">
-          <span class="card-img"><img src="assets/genzo.webp" alt="Гэндзо на большой белой акуле"></span>
-          <span class="card-body">
-            <strong>Гэндзо</strong><em>Большая белая акула</em>
-            <span class="ability-name">Рывок сквозь дерево</span>
-            <span class="desc">Неуязвим во время рывка и ломает одну деревянную баррикаду за рывок. Самый прочный: 4 сердца.</span>
-            <span class="stats"><span>Скорость <i style="--v:55%"></i></span><span>Манёвр <i style="--v:60%"></i></span><span>Рывок <i style="--v:85%"></i></span></span>
-          </span>
-        </button>
-        <button type="button" class="card hero-card" data-hero="aya" aria-pressed="false">
-          <span class="card-img"><img src="assets/aya.webp" alt="Ая на акуле-молоте"></span>
-          <span class="card-body">
-            <strong>Ая</strong><em>Акула-молот</em>
-            <span class="ability-name">Сонар</span>
-            <span class="desc">Посылает волну сонара: расположенные рядом тайники с талисманами и проходы в водорослях открываются и становятся доступными.</span>
-            <span class="stats"><span>Скорость <i style="--v:70%"></i></span><span>Манёвр <i style="--v:95%"></i></span><span>Сонар <i style="--v:90%"></i></span></span>
-          </span>
-        </button>
-        <button type="button" class="card hero-card" data-hero="ren" aria-pressed="false">
-          <span class="card-img"><img src="assets/ren.webp" alt="Рэн на акуле мако"></span>
-          <span class="card-body">
-            <strong>Рэн</strong><em>Акула мако</em>
-            <span class="ability-name">Сильный прыжок у поверхности</span>
-            <span class="desc">Самая быстрая, но поворачивает тяжелее. У поверхности совершает дальний прыжок, сохраняя ход вперёд.</span>
-            <span class="stats"><span>Скорость <i style="--v:100%"></i></span><span>Манёвр <i style="--v:40%"></i></span><span>Прыжок <i style="--v:95%"></i></span></span>
-          </span>
-        </button>
-      </div>
+      <div class="select-lower">
+        <div class="briefing panel-chip" aria-live="polite">
+          <h3 id="levelBriefTitle">Уровень 1: Тихая пристань</h3>
+          <p id="levelBriefText"></p>
+          <p class="brief-meta" id="levelBriefMeta"></p>
+          <p class="brief-best" id="levelBest">Рекорд уровня: —</p>
+        </div>
 
-      <div class="pager-nav" aria-label="Листалка маршрутов">
-        <button type="button" class="pager-btn" id="routePrevBtn" aria-label="Предыдущий маршрут">‹</button>
-        <span class="pager-count" id="routePagerCount" aria-live="polite">1 / 3</span>
-        <button type="button" class="pager-btn" id="routeNextBtn" aria-label="Следующий маршрут">›</button>
-      </div>
-
-      <div class="cards routes" role="group" aria-label="Маршруты">
-        <button type="button" class="card route-card selected" data-route="village" aria-pressed="true">
-          <span class="card-body"><strong>Затопленная деревня</strong>
-          <span class="desc">Спокойная вода, деревянные баррикады и широкие проходы между домами. Хороший первый путь.</span>
-          <span class="best" id="best-village">Рекорд: —</span></span>
-        </button>
-        <button type="button" class="card route-card" data-route="reef" aria-pressed="false">
-          <span class="card-body"><strong>Риф фонарей</strong>
-          <span class="desc">Тесное чередование коралловых столбов, восходящие течения и тайники Ая за водорослями.</span>
-          <span class="best" id="best-reef">Рекорд: —</span></span>
-        </button>
-        <button type="button" class="card route-card" data-route="storm" aria-pressed="false">
-          <span class="card-body"><strong>Штормовой пролив</strong>
-          <span class="desc">Длинный и ветреный: качающиеся обломки, нисходящие потоки и резкие волны у поверхности.</span>
-          <span class="best" id="best-storm">Рекорд: —</span></span>
-        </button>
+        <div class="crew-panel">
+          <div class="pager-nav" aria-label="Листалка героев">
+            <button type="button" class="pager-btn" id="heroPrevBtn" aria-label="Предыдущий герой">‹</button>
+            <span class="pager-count" id="heroPagerCount" aria-live="polite">1 / 3</span>
+            <button type="button" class="pager-btn" id="heroNextBtn" aria-label="Следующий герой">›</button>
+          </div>
+          <div class="cards heroes crew-cards" role="group" aria-label="Герои">
+            <button type="button" class="card hero-card selected" data-hero="genzo" aria-pressed="true">
+              <span class="card-img"><img src="assets/genzo.webp" alt="Гэндзо на большой белой акуле"></span>
+              <span class="card-body">
+                <strong>Гэндзо</strong><em>Большая белая акула</em>
+                <span class="ability-name">Рывок сквозь дерево</span>
+                <span class="desc">Неуязвим во время рывка и ломает одну деревянную баррикаду за рывок. Самый прочный: 4 сердца.</span>
+                <span class="stats"><span>Скорость <i style="--v:55%"></i></span><span>Манёвр <i style="--v:60%"></i></span><span>Рывок <i style="--v:85%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="aya" aria-pressed="false">
+              <span class="card-img"><img src="assets/aya.webp" alt="Ая на акуле-молоте"></span>
+              <span class="card-body">
+                <strong>Ая</strong><em>Акула-молот</em>
+                <span class="ability-name">Сонар</span>
+                <span class="card-lock">🔒 Откроется после уровня 3</span>
+                <span class="desc">Посылает волну сонара: расположенные рядом тайники с талисманами и проходы в зарослях открываются и становятся доступными.</span>
+                <span class="stats"><span>Скорость <i style="--v:70%"></i></span><span>Манёвр <i style="--v:95%"></i></span><span>Сонар <i style="--v:90%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="ren" aria-pressed="false">
+              <span class="card-img"><img src="assets/ren.webp" alt="Рэн на акуле мако"></span>
+              <span class="card-body">
+                <strong>Рэн</strong><em>Акула мако</em>
+                <span class="ability-name">Сильный прыжок у поверхности</span>
+                <span class="card-lock">🔒 Откроется после уровня 6</span>
+                <span class="desc">Самая быстрая, но поворачивает тяжелее. У поверхности совершает дальний прыжок, сохраняя ход вперёд.</span>
+                <span class="stats"><span>Скорость <i style="--v:100%"></i></span><span>Манёвр <i style="--v:40%"></i></span><span>Прыжок <i style="--v:95%"></i></span></span>
+              </span>
+            </button>
+          </div>
+          <p class="hero-lock-note" id="heroLockNote" aria-live="polite"></p>
+        </div>
       </div>
 
       <div class="sheet-foot">
-        <p id="selectSummary">Гэндзо · Затопленная деревня</p>
+        <p id="selectSummary">Гэндзо · уровень 1 «Тихая пристань»</p>
         <button type="button" class="btn btn-primary btn-big" id="startBtn">В путь — к маяку</button>
       </div>
     </div>
@@ -166,8 +174,8 @@
         <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальный фонарь до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
         <div><h3>Компьютер</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — движение с инерцией.<br><kbd>Пробел</kbd> — способность героя.<br><kbd>Esc</kbd> — пауза.</p></div>
         <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка справа — способность. Пауза — кнопка ❚❚ сверху справа, а кнопка со стрелками рядом — полноэкранный режим. Джойстик и кнопка работают одновременно двумя пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
-        <div><h3>Герои</h3><p><strong>Гэндзо</strong> — рывок: неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — сонар: открывает ближайшие тайники и проходы в водорослях.<br><strong>Рэн</strong> — прыжок: у поверхности эффектно вылетает из воды, не теряя хода.</p></div>
-        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Способность не обязательна: каждый маршрут проходим и без неё. Мурена и медуза патрулируют воду: перед броском или пульсом они коротко вспыхивают предупреждающим кольцом — успейте уйти выше или ниже, без лишнего риска.</p></div>
+        <div><h3>Герои</h3><p>Кампания из 10 уровней открывается по порядку. <strong>Гэндзо</strong> — доступен сразу: рывок, неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — после уровня 3: сонар открывает ближайшие тайники и тёмные заросли («Заросли») в каменных воротах.<br><strong>Рэн</strong> — после уровня 6: прыжок у поверхности, не теряя хода. Закрытого героя можно посмотреть в книге команды, но выбрать его нельзя.</p></div>
+        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Способность не обязательна: каждый уровень проходим и без неё, а через главные ворота в стене можно проплыть всегда. <strong>Барракуда</strong> после вспышки делает быстрый прямой бросок, <strong>крылатка</strong> — медленный короткий пульс; мурена и медуза патрулируют воду. Все хищники сначала вспыхивают предупреждающим кольцом — успейте уйти выше или ниже. Безобидные кои и косяки анчоусов просто плывут рядом и опасности не несут.</p></div>
         <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает фонарь.</p></div>
       </div>
     </div>
@@ -208,7 +216,7 @@
         <div><span>Время</span><strong id="resTime">00:00</strong></div>
         <div><span>Талисманы</span><strong id="resTalismans">0</strong></div>
         <div><span>Очки</span><strong id="resScore">0</strong></div>
-        <div><span>Рекорд маршрута</span><strong id="resBest">—</strong></div>
+        <div><span>Рекорд уровня</span><strong id="resBest">—</strong></div>
       </div>
       <div class="menu-col">
         <button type="button" class="btn btn-primary btn-big" id="nextBtn">Следующий маршрут</button>
@@ -218,6 +226,6 @@
     </div>
   </section>
 </div>
-<script src="game.js?v=8"></script>
+<script src="game.js?v=9"></script>
 </body>
 </html>
