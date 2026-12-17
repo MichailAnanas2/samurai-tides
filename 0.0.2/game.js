@@ -207,49 +207,69 @@ function embeddedArt(path){
   }
   return artPacks.get(n).then(pack=>pack[path]||null);
 }
-function setArt(im,src,onReady){
+const START_ART=new Set(["assets/expansion/covers/portrait-harbor-dawn.webp","assets/campaign-chart-mobile.webp","assets/village-world.webp","assets/genzo.webp","assets/eel-enemy.webp","assets/ember-frames.webp"]);
+const viewportArt=window.matchMedia('(orientation:portrait) and (max-width:640px)');
+const smallArt=()=>window.matchMedia('(max-width:900px), (pointer:coarse)').matches;
+const startPacks={};
+function startPack(kind){
+  if(!startPacks[kind])startPacks[kind]=new Promise(resolve=>{
+    const tag=document.createElement('script');
+    const finish=()=>{clearTimeout(timer);const data=window['tideStart_'+kind];if(!data)delete startPacks[kind];resolve(data||{});};
+    const timer=setTimeout(()=>{tag.remove();finish();},6500);
+    tag.src='art-start-'+kind+'.js?v=2';tag.onload=tag.onerror=finish;
+    document.head.appendChild(tag);
+  });
+  return startPacks[kind];
+}
+const activeArt=new WeakMap(), artCache=new Map();
+function setArt(im,src){
   const path=src.split('?')[0];
-  const normal=path+'?art=1';
-  let rescued=false,done=false,timer;
-  const ready=()=>{
-    if(done||!im.naturalWidth)return;
-    done=true;clearTimeout(timer);
-    if(onReady)onReady(im.src);
-  };
-  const recover=()=>{
-    if(done||rescued)return;
-    rescued=true;
-    embeddedArt(path).then(data=>{
-      if(!done&&data)im.src=data;
-      else if(!done&&forceCompatArt)im.src=normal;
-    }).catch(()=>{});
-  };
-  im.onload=ready;im.onerror=recover;
-  if(forceCompatArt)recover();
-  else{
-    timer=setTimeout(recover,2800);
-    im.src=normal;
-    if(im.complete&&im.naturalWidth)ready();
-  }
+  const normal=path+'?art=2';
+  const compact=START_ART.has(path)&&(forceCompatArt||smallArt());
+  const paths=compact?
+    (forceCompatArt?[()=>startPack('safe').then(m=>m[path]),()=>normal]:[()=>startPack('webp').then(m=>m[path]),()=>startPack('safe').then(m=>m[path]),()=>normal]):
+    (forceCompatArt?[()=>embeddedArt(path),()=>normal]:[()=>normal,()=>embeddedArt(path)]);
+  const load=(url)=>new Promise(resolve=>{
+    if(!url){resolve(false);return;}
+    let occupied=true;
+    const finish=result=>{if(!occupied)return;occupied=false;clearTimeout(timer);im.onload=im.onerror=null;resolve(result);};
+    const timer=setTimeout(()=>finish(false),url.startsWith('data:')?5000:2700);
+    im.onload=()=>finish(im.naturalWidth>0);im.onerror=()=>finish(false);
+    im.src=url;
+    if(im.complete&&im.naturalWidth)finish(true);
+  });
+  const result=(async()=>{
+    for(const get of paths){
+      try{if(await load(await get()))return im.src;}catch(e){}
+    }
+    activeArt.delete(im);
+    return null;
+  })();
+  activeArt.set(im,result);
   return im;
 }
 function makeArt(src,onReady){
-  const im=new Image();im.decoding='async';return setArt(im,src,onReady);
+  const path=src.split('?')[0];
+  let im=artCache.get(path);
+  if(!im){im=new Image();im.decoding='async';artCache.set(path,im);}
+  if(!activeArt.has(im)&&!imgLoaded(im))setArt(im,path);
+  if(onReady)readyArt(im).then(url=>{if(url)onReady(url);});
+  return im;
 }
-const heroImgs={};
-for(const k in HEROES){heroImgs[k]=makeArt(heroSpriteSrc(HEROES[k]));}
-// side_scroll_mode: scenery-only parallax plates (see drawWorldArt); collision stays in route data.
-const worldImgs={};
-Object.keys(THEMES).forEach(id=>{worldImgs[id]=makeArt('assets/'+id+'-world.webp');});
-const enemyImgs={};
-['eel','jelly','barracuda','lionfish'].forEach(k=>{enemyImgs[k]=makeArt('assets/'+k+'-enemy.webp');});
-/* ember wisp atlas: horizontal 4-frame strip (96x112 cells, base anchored) */
-const emberImg=makeArt('assets/ember-frames.webp');
-/* harmless ambient fish (procedural fallback when a raster is unavailable) */
-const ambientImgs={};
-[['koi','assets/koi-ambient.webp'],['anchovy','assets/anchovy-ambient.webp']].forEach(pair=>{
-  ambientImgs[pair[0]]=makeArt(pair[1]);
-});
+function readyArt(im){return activeArt.get(im)||Promise.resolve(imgLoaded(im)?im.src:null);}
+const heroImgs={},worldImgs={},enemyImgs={},ambientImgs={};
+let emberImg=null;
+function prepareRouteArt(lv,id){
+  const hero=heroImgs[id]=makeArt(heroSpriteSrc(HEROES[id]));
+  const world=worldImgs[lv.theme]=makeArt('assets/'+lv.theme+'-world.webp');
+  const kinds=new Set((lv.enemies||[]).map(e=>e.t));
+  kinds.forEach(k=>{if(['eel','jelly','barracuda','lionfish'].includes(k))enemyImgs[k]=makeArt('assets/'+k+'-enemy.webp');});
+  emberImg=makeArt('assets/ember-frames.webp');
+  return [hero,world,emberImg,...[...kinds].map(k=>enemyImgs[k]).filter(Boolean)];
+}
+function loadAmbientArt(){
+  ['koi','anchovy'].forEach(k=>ambientImgs[k]=makeArt('assets/'+k+'-ambient.webp'));
+}
 function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 // v6: rock/wood raster props are intentionally not used — obstacles, walls and
 // barricades are drawn as single painted silhouettes (see stonePoints below),
@@ -2527,6 +2547,7 @@ function showScreen(name){
   if(name==='playing')pauseMenuMusic();
   else{pauseMusic();syncMenuMusic();}
   syncHomeRotation();
+  if(name==='select')loadHeroCards();
   if(name==='playing'){lastTs=performance.now();updateHUD(true);}
   if(name==='won'||name==='lost')clearInputs();
   if(name!=='playing'&&screens[name]){
@@ -2560,6 +2581,14 @@ function startGame(){
   const lv=LEVEL_BY_ID[routeId];
   if(!lv||!isLevelUnlocked(lv.num)){announce('Уровень закрыт. Сначала пройдите предыдущий уровень.');updateCampaignUI();return;}
   if(!isHeroUnlocked(heroId)){heroId='genzo';}
+  const view=prepareRouteArt(lv,heroId);
+  if(!imgLoaded(view[0])||!imgLoaded(view[1])){
+    if(bootLoading)return;
+    const before=screen;
+    loadArtGate(view,'Загружаем уровень',()=>{if(screen===before)startGame();});
+    return;
+  }
+  loadAmbientArt();
   ensureAudio();previewMode=false;
   route=buildRoute(routeId);
   respawn={x:150,y:WATER+120};
@@ -2657,10 +2686,10 @@ let homeRotateTimer=null;
 function stopHomeRotation(){if(homeRotateTimer!==null){clearTimeout(homeRotateTimer);homeRotateTimer=null;}}
 function scheduleHomeRotation(){
   stopHomeRotation();
-  if(screen!=='menu'||document.hidden)return;
+  if(screen!=='menu'||document.hidden||bootLoading)return;
   homeRotateTimer=setTimeout(()=>{
     homeRotateTimer=null;
-    if(screen!=='menu'||document.hidden)return;
+    if(screen!=='menu'||document.hidden||bootLoading)return;
     applySplash(splashIndex+1,true);
     scheduleHomeRotation();
   },SPLASH_INTERVAL_MS);
@@ -2678,10 +2707,10 @@ function applySplash(idx,silent){
   const cnt=$('splashCount');if(cnt)cnt.textContent=(splashIndex+1)+' / '+SPLASHES.length;
   const token=++splashToken;
   const setVar=(name,val)=>{try{if(home.style&&home.style.setProperty)home.style.setProperty(name,'url("'+val+'")');}catch(e){}};
-  [['--splash-cover',cover],['--splash-portrait',portrait]].forEach(([name,src])=>{
-    makeArt(src,url=>{if(token===splashToken)setVar(name,url);});
-  });
+  const [name,src]=viewportArt.matches?['--splash-portrait',portrait]:['--splash-cover',cover];
+  const im=makeArt(src,url=>{if(token===splashToken)setVar(name,url);});
   if(!silent)announce('Фон меню '+(splashIndex+1)+' из '+SPLASHES.length);
+  return im;
 }
 function cycleSplash(dir){applySplash(splashIndex+dir);scheduleHomeRotation();}
 
@@ -2751,13 +2780,10 @@ function syncCards(){
     if(i===heroPage)c.classList.add('pager-active');
   });
   pagerApply();
+  if(screen==='select')loadHeroCards();
   updateCampaignUI();
   updateSelectSummary();
 }
-document.querySelectorAll('.hero-card').forEach(c=>{
-  const h=HEROES[c.getAttribute('data-hero')],img=c.querySelector('.card-img img');
-  if(h&&img)img.src=heroPortraitSrc(h);
-});
 document.querySelectorAll('.hero-card').forEach((c,i)=>c.addEventListener('click',()=>{
   ensureAudio();playSound('click');
   const id=c.getAttribute('data-hero');
@@ -2983,22 +3009,53 @@ function frame(ts){
   }
   render(t);
 }
-/* Selectors use CSS custom properties so the old art stays until the new one decodes. */
-function initArtSurfaces(){
-  document.querySelectorAll('img[data-art]').forEach(im=>setArt(im,im.getAttribute('data-art')));
-  const map=$('campaignMap');
-  if(map){
-    [['--map-art','assets/campaign-chart.webp'],['--map-art-mobile','assets/campaign-chart-mobile.webp']].forEach(([name,src])=>{
-      makeArt(src,url=>map.style.setProperty(name,'url("'+url+'")'));
-    });
-  }
+let bootLoading=false;
+function loadHeroCards(){
+  document.querySelectorAll(viewportArt.matches?'.hero-card.pager-active img[data-art]':'img[data-art]').forEach(card=>{
+    if(!card.src){
+      const im=makeArt(card.getAttribute('data-art'));
+      readyArt(im).then(url=>{if(url)card.src=url;});
+    }
+  });
 }
-/* init */
-initArtSurfaces();
+function loadMapArt(){
+  const target=$('campaignMap');
+  const [key,src]=viewportArt.matches?['--map-art-mobile','assets/campaign-chart-mobile.webp']:['--map-art','assets/campaign-chart.webp'];
+  return makeArt(src,url=>target.style.setProperty(key,'url("'+url+'")'));
+}
+async function loadArtGate(images,title,onReady,retry){
+  if(bootLoading)return;
+  bootLoading=true;
+  const gate=$('assetLoading'),meter=$('assetProgress'),count=$('assetProgressText'),message=$('assetLoadNote'),retryBtn=$('assetRetry');
+  gate.hidden=false; $('stage').inert=true;
+  $('assetLoadTitle').textContent=title;
+  retryBtn.hidden=true;message.textContent='Готовим иллюстрации для игры…'; 
+  let done=0; const total=images.length;
+  meter.max=total;meter.value=0;count.textContent='0 / '+total;
+  const results=await Promise.all(images.map(im=>readyArt(im).then(url=>{
+    if(url){meter.value=++done;count.textContent=done+' / '+total;}
+    return !!url;
+  })));
+  bootLoading=false;
+  if(!results.every(Boolean)){
+    message.textContent='Не все картинки загрузились. Проверьте соединение и попробуйте ещё раз.';
+    retryBtn.hidden=false;retryBtn.onclick=retry||(()=>startGame());retryBtn.focus();return;
+  }
+  gate.hidden=true;$('stage').inert=false;onReady();syncHomeRotation();
+}
+function bootArt(){
+  const cover=applySplash(0,true);
+  const map=loadMapArt();
+  const needed=prepareRouteArt(LEVEL_BY_ID.l1,'genzo');
+  loadArtGate([cover,map,...needed],'Готовим «Самураев прилива»',()=>{
+    $('playBtn').focus({preventScroll:true});
+  },bootArt);
+}
+viewportArt.addEventListener('change',()=>{if(!bootLoading){loadMapArt();if(screen==='menu')applySplash(splashIndex,true);}});
 resize();
-applySplash(0,true);
 syncSettingsUI();
 syncCards();
 refreshBestLabels();
 goHome();
+bootArt();
 requestAnimationFrame(frame);

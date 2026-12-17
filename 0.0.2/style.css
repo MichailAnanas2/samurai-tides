@@ -2,8 +2,8 @@
   --ink:#1d1a14; --paper:#f3e5c3; --paper2:#e8d3a2; --sepia:#6b4e32; --gold:#e9a83a; --gold2:#c97b1e;
   --teal:#214c52; --teal2:#163239; --red:#b13a2a; --panel:rgba(24,20,14,.86); --panel2:rgba(38,30,18,.92);
   --focus:#ffd166; --radius:14px;
-  --splash-cover:url("assets/geisha-cover.webp?v=7");
-  --splash-portrait:url("assets/geisha-portrait.webp?v=7");
+  --splash-cover:none;
+  --splash-portrait:none;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -508,7 +508,7 @@ body.touch #abilityBtn .ability-key{display:none}
 .map-legend .lg-done{color:#ffd98f;font-weight:800}
 .map-legend .lg-current{color:#9fe8d8;font-weight:800}
 .map-legend .lg-locked{color:#cbb694;font-weight:700}
-.campaign-map{--map-inset-x:14px;position:relative;height:252px;margin-top:10px;border:2px solid rgba(243,229,195,.45);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art, url("assets/campaign-chart.webp?art=1")) center center/cover no-repeat,linear-gradient(180deg,#1d454c,#122e33);background-color:#1d454c;box-shadow:inset 0 0 34px rgba(0,0,0,.38)}
+.campaign-map{--map-inset-x:14px;position:relative;height:252px;margin-top:10px;border:2px solid rgba(243,229,195,.45);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art, none) center center/cover no-repeat,linear-gradient(180deg,#1d454c,#122e33);background-color:#1d454c;box-shadow:inset 0 0 34px rgba(0,0,0,.38)}
 .map-chart{position:absolute;top:0;left:var(--map-inset-x,14px);width:calc(100% - 2 * var(--map-inset-x,14px));height:100%}
 .map-acts{position:absolute;top:8px;left:30px;right:30px;height:24px;z-index:3;pointer-events:none}
 .map-act{position:absolute;top:0;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:rgba(12,26,28,.58);border:1px solid rgba(243,229,195,.42);color:#ffe9bb;font-family:Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;backdrop-filter:blur(2px)}
@@ -569,7 +569,7 @@ body.touch #abilityBtn .ability-key{display:none}
   .home-panel .menu-col{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:min(340px,100%)}
   .home-panel .btn-big{width:100%}
   /* v10 portrait phones: near-square mobile chart full-bleed at 4:3 (exact fit, no contain letterbox/crop); node % positions unchanged */
-  .campaign-map{height:auto;aspect-ratio:4/3;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art-mobile, url("assets/campaign-chart-mobile.webp?art=1")) center center/100% 100% no-repeat,linear-gradient(180deg,#1d454c,#122e33)}
+  .campaign-map{height:auto;aspect-ratio:4/3;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art-mobile, none) center center/100% 100% no-repeat,linear-gradient(180deg,#1d454c,#122e33)}
   .select-lower{grid-template-columns:1fr}
   .map-legend{gap:2px 10px}
 }
@@ -660,3 +660,14 @@ body.touch #abilityBtn .ability-key{display:none}
 .weapon-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;font-weight:800;color:#ffe9bb;font-size:13.5px}
 .weapon-field select{flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid rgba(243,229,195,.55);background:#2b2113;color:#ffe9bb;font:inherit;font-size:13px;cursor:pointer}
 .weapon-desc{margin:6px 0 0;color:#cfe0d2;font-size:12.5px;line-height:1.4}
+
+/* Art loading overlay, independent of the canvas and usable in either orientation. */
+#assetLoading{position:fixed;inset:0;display:grid;place-items:center;min-height:100dvh;z-index:110;color:#ffe9bb;background:radial-gradient(ellipse at 50% 70%,#1d454b,#101818 69%);padding:24px}
+#assetLoading[hidden],#assetRetry[hidden]{display:none}
+.asset-load-panel{width:min(100%,36rem);text-align:center;padding:clamp(20px,7vw,46px) 18px;border:1px solid #bc975b66;border-radius:20px;background:#141d1deb;box-shadow:0 12px 55px #0006}
+.asset-load-panel h1{font-size:clamp(1.7rem,6vw,2.7rem);line-height:1.04;margin:1.2rem 0 1.5rem;color:#ffe9bb}
+.asset-load-kicker{font-size:.77rem;letter-spacing:.18em;color:#e3a857}
+.asset-load-kicker span{font-size:.65em}
+#assetProgress{display:block;width:min(22rem,100%);height:12px;margin:0 auto .65rem;accent-color:#e5a84c}
+#assetProgressText,#assetLoadNote{color:#ebdab9;font-size:.95rem}
+#assetLoadNote{min-height:2.5em;margin:.9rem 0 0}

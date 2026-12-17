@@ -5,11 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Самураи прилива · 0.0.2</title>
 <meta name="description" content="Довезите сигнальный фонарь до маяка через затопленный средневековый японский город.">
-<link rel="icon" href="assets/genzo.webp" type="image/webp">
-<link rel="stylesheet" href="style.css?v=10-art1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=11-boot2">
 </head>
 <body>
-<div id="stage">
+<section id="assetLoading" aria-labelledby="assetLoadTitle">
+  <div class="asset-load-panel">
+    <div class="asset-load-kicker">СА МУ РА И <span>◆</span> ПРИ ЛИ ВА</div>
+    <h1 id="assetLoadTitle">Готовим «Самураев прилива»</h1>
+    <progress id="assetProgress" aria-label="Загруженные иллюстрации" value="0" max="6"></progress>
+    <span id="assetProgressText" aria-hidden="true">0 / 6</span>
+    <p id="assetLoadNote" role="status">Загружаем заставку, карту и первый уровень…</p>
+    <button id="assetRetry" class="btn" type="button" hidden>Повторить загрузку</button>
+    <noscript>Для запуска игры включите JavaScript в браузере.</noscript>
+  </div>
+</section>
+<div id="stage" inert>
   <canvas id="game" width="1280" height="720" role="img" aria-label="Игровой мир: акула с всадником плывёт по затопленному городу к маяку справа"></canvas>
 
   <!-- HUD -->
@@ -285,6 +296,6 @@
     </div>
   </section>
 </div>
-<script src="game.js?v=12-art1"></script>
+<script src="game.js?v=13-boot2"></script>
 </body>
 </html>
