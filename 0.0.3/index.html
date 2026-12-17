@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Самураи прилива · 0.0.2</title>
+<meta name="description" content="Довезите сигнальный фонарь до маяка через затопленный средневековый японский город.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css?v=003">
+</head>
+<body>
+<section id="assetLoading" aria-labelledby="assetLoadTitle">
+  <div class="asset-load-panel">
+    <div class="asset-load-kicker">САМУРАИ <span>◆</span> ПРИЛИВА</div>
+    <h1 id="assetLoadTitle">Готовим «Самураев прилива»</h1>
+    <div class="tide-dive" aria-hidden="true">
+      <svg viewBox="0 0 360 173" focusable="false">
+        <defs>
+          <linearGradient id="tideWater" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#527e77"/><stop offset="1" stop-color="#132f34"/></linearGradient>
+          <linearGradient id="tideSkin" x2=".28" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#9fbaa6"/><stop offset=".62" stop-color="#547d79"/><stop offset="1" stop-color="#264950"/></linearGradient>
+          <linearGradient id="tideJaw" x2=".25" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#e1dec0"/><stop offset="1" stop-color="#809890"/></linearGradient>
+          <radialGradient id="tideGlow"><stop stop-color="#edc574" stop-opacity=".65"/><stop offset="1" stop-color="#a1bb83" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="360" height="173" rx="14" fill="url(#tideWater)"/>
+        <ellipse cx="176" cy="68" rx="156" ry="92" fill="url(#tideGlow)"/>
+        <path d="M25 0l82 0L45 173H6zM162 0h32l36 173h-25zm93 0h44l61 95v78h-14z" fill="#e1e4af" opacity=".14"/>
+        <g fill="none" stroke="#bfd8bd" opacity=".33"><path d="M20 32q22-7 54 0t59 0m102-5q25-7 55-1t46-1M12 135h26m277-18 25-2M28 148l19-2m248-90h25"/></g>
+        <g class="tide-bubbles" fill="none" stroke="#c7e4c8"><circle cx="78" cy="111" r="4"/><circle cx="62" cy="96" r="2"/><circle cx="286" cy="108" r="6"/><circle cx="307" cy="79" r="3"/><circle cx="297" cy="137" r="2"/></g>
+        <g class="tide-approach">
+         <g class="tide-swim" stroke="#162d32" stroke-width="2.4" stroke-linejoin="round">
+          <path d="M185 44c20-12 33-14 40-30 6 13 3 28 1 36 11 2 22 5 35 13-27 4-43 4-53 2zM149 49c5-20 17-28 33-31-5 10-5 20-2 28z" fill="#648a81"/>
+          <path d="M121 71c-29 12-46 27-62 46 27-1 48-5 73-16m93-29c36 8 59 22 79 42-26 1-56-6-88-14" fill="#547d78"/>
+          <ellipse cx="178" cy="88" rx="68" ry="49" fill="url(#tideSkin)"/>
+          <g class="tide-jaw">
+            <path d="M124 99q54-16 108 0c-8 29-34 46-54 46-22 0-46-17-54-46z" fill="url(#tideJaw)"/>
+            <path d="M135 103q44-12 86 0c-9 22-25 34-43 35s-35-12-43-35z" fill="#331e28"/>
+            <path d="M144 118l8 3 1 9m9-7 6 2 3 10m8-9 5-1 4 9m7-11 5-3 5 6" fill="#f3e7c9" stroke="#f3e7c9" stroke-width="2"/>
+          </g>
+          <path d="M111 83c7-37 37-54 67-54s62 17 68 54c4 21-7 31-23 27q-11-3-18-11-24-11-53 0-8 9-21 11c-14 3-23-8-20-27z" fill="url(#tideSkin)"/>
+          <path d="M141 99q33-14 72 0l-7 9-6-10-8 11-7-13-7 13-7-12-8 12-6-10-8 9z" fill="#f4e8c6" stroke-width="1.1"/>
+          <path d="M129 73q7-4 16 0m67 0q8-5 14 0m-93 17q-7 7-11 7m101-7q4 5 10 6" fill="none" opacity=".75" stroke-linecap="round"/>
+          <ellipse cx="137" cy="76" rx="4" ry="3" fill="#172022" stroke="none"/><ellipse cx="218" cy="76" rx="4" ry="3" fill="#172022" stroke="none"/>
+          <path d="M150 55q24-9 46-1" fill="none" stroke="#f7e6ac" opacity=".55" stroke-linecap="round"/>
+         </g>
+        </g>
+      </svg>
+    </div>
+    <progress id="assetProgress" aria-label="Загруженные иллюстрации" value="0" max="6"></progress>
+    <span id="assetProgressText" aria-hidden="true">0 / 6</span>
+    <p id="assetLoadNote" role="status">Загружаем заставку, карту и первый уровень…</p>
+    <button id="assetRetry" class="btn" type="button" hidden>Повторить загрузку</button>
+    <noscript>Для запуска игры включите JavaScript в браузере.</noscript>
+  </div>
+</section>
+<div id="stage" inert>
+  <canvas id="game" width="1280" height="720" role="img" aria-label="Игровой мир: акула с всадником плывёт по затопленному городу к маяку справа"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden" aria-hidden="false">
+    <div class="hud-left panel-chip">
+      <div class="hearts" id="hearts" aria-label="Здоровье">
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+        <svg viewBox="0 0 24 22" class="heart" id="heart4"><path d="M12 20C4 14 2 10 2 6.5 2 3.5 4.5 1.5 7.2 1.5c2 0 3.9 1.2 4.8 3 .9-1.8 2.8-3 4.8-3 2.7 0 5.2 2 5.2 5C22 10 20 14 12 20z"/></svg>
+      </div>
+      <div class="tally"><span class="talisman-icon" aria-hidden="true"><svg viewBox="0 0 24 28" focusable="false"><path d="M12 1c1.2 5.2-4.2 7.4-4.2 12a6.8 6.8 0 0 0 13.6 0c0-3-1.9-5.2-3.4-7.2-.7 2-1.7 3.1-3.1 3.7C15.4 6.6 13.8 3.4 12 1z" fill="#f08a24" stroke="#4a2c08" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 13c.8 2.2-1.8 3-1.8 5a2.9 2.9 0 0 0 5.8 0c0-1.8-1.2-2.8-2-4-.4 1-1 1.6-2 1.9z" fill="#ffd166"/></svg></span><span id="talismanCount">0 / 0</span></div>
+      <div class="hero-name" id="hudHero">Гэндзо</div>
+      <div class="cargo-label" id="cargoLabel">Сигнальный фонарь</div>
+    </div>
+    <div class="hud-center panel-chip">
+      <div class="route-line"><span id="routeNameHud">Затопленная деревня</span></div>
+      <div class="progress-track" id="progressTrack" aria-hidden="true">
+        <div class="progress-fill" id="progressFill"></div>
+        <div class="progress-tick" style="left:33%"></div>
+        <div class="progress-tick" style="left:66%"></div>
+        <div class="progress-beacon" aria-hidden="true"></div>
+      </div>
+      <div class="progress-labels"><span>Старт</span><span>Маяк</span></div>
+    </div>
+    <div class="hud-right panel-chip">
+      <div class="timer" id="timerText">00:00</div>
+      <button type="button" id="fullscreenBtnGame" class="icon-btn fs-btn" aria-label="Полноэкранный режим" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button type="button" id="pauseBtn" class="icon-btn" aria-label="Пауза">❚❚</button>
+    </div>
+  </div>
+
+  <div id="goalToast" class="hidden" role="status">Довезите сигнальный фонарь до маяка справа</div>
+  <div id="hintToast" class="hidden"><span class="hint-desktop">WASD или стрелки — движение · J — огонь · Пробел — способность · Esc — пауза</span><span class="hint-touch">Джойстик — движение · Огонь — отдельная кнопка · Способность — крайняя кнопка</span></div>
+  <div id="announcer" class="sr-only" aria-live="polite"></div>
+
+  <div id="portraitHint" role="note">Поверните горизонтально — удобнее</div>
+  <div id="fsNotice" class="hidden" role="status">Для полноэкранного режима откройте страницу в браузере целиком или добавьте её на главный экран.</div>
+
+  <!-- Touch controls -->
+  <div id="touchControls" class="hidden">
+    <div id="joystick" aria-label="Виртуальный джойстик движения">
+      <div id="joystickKnob"></div>
+    </div>
+    <button type="button" id="fireBtn" aria-label="Огонь">
+      <span id="fireLabel">Огонь</span>
+    </button>
+    <button type="button" id="abilityBtn" aria-label="Способность героя">
+      <span id="abilityLabel">Рывок</span>
+      <span id="abilityCooldown"></span>
+    </button>
+  </div>
+  <button type="button" id="abilityBtnDesktop" class="hidden" aria-label="Способность героя">
+    <span id="abilityLabelDesktop">Рывок</span><span class="ability-key">Пробел</span>
+    <span id="abilityCooldownDesktop" class="cd-fill"></span>
+  </button>
+
+  <!-- HOME -->
+  <section id="screen-home" class="screen">
+    <div class="home-panel">
+      <p class="eyebrow">Затопленный город ждёт сигнальный фонарь</p>
+      <h1>Самураи <br>прилива</h1>
+      <p class="home-lead">Скачите на акуле по крышам и рифам, собирайте талисманы и довезите сигнальный фонарь до маяка.</p>
+      <nav class="menu-col" aria-label="Главное меню">
+        <button type="button" class="btn btn-primary btn-big" id="playBtn">Играть</button>
+        <button type="button" class="btn btn-big" id="helpBtn">Как играть</button>
+        <button type="button" class="btn btn-big" id="settingsBtn">Настройки</button>
+        <button type="button" class="btn btn-big" id="fullscreenBtn" aria-label="Полноэкранный режим" aria-pressed="false">Во весь экран</button>
+      </nav>
+      <div class="splash-nav" role="group" aria-label="Фон главного меню">
+        <button type="button" class="splash-btn" id="splashPrevBtn" aria-label="Предыдущий фон" aria-controls="screen-home">‹</button>
+        <span class="splash-count" id="splashCount">1 / 10</span>
+        <button type="button" class="splash-btn" id="splashNextBtn" aria-label="Следующий фон" aria-controls="screen-home">›</button>
+      </div>
+      <p class="home-foot">50 уровней кампании · восемь героев · маяк в конце каждого уровня</p>
+    </div>
+  </section>
+
+  <!-- SELECT / CAMPAIGN MAP -->
+  <section id="screen-select" class="screen hidden" aria-labelledby="selectTitle">
+    <div class="sheet sheet-wide">
+      <div class="sheet-head">
+        <div>
+          <h2 id="selectTitle">Карта кампании</h2>
+          <p class="sheet-sub" id="campaignProgress">Пройдено уровней: 0 из 3</p>
+          <p class="sheet-sub map-legend"><span class="lg-done">✓ пройденный</span><span class="lg-current">● текущий</span><span class="lg-locked">🔒 закрытый — сначала предыдущий уровень</span> <span class="hint-desktop">Огонь — J, способность — Пробел.</span><span class="hint-touch">Огонь и способность — кнопками справа.</span></p>
+        </div>
+        <button type="button" class="btn btn-small" id="selectBackBtn">Назад</button>
+      </div>
+
+      <div id="mapPager" hidden style="align-items:center;justify-content:center;gap:12px;margin:8px 0 0">
+        <button type="button" class="btn btn-small" id="mapPrevBtn" aria-label="Предыдущая глава">‹</button>
+        <span class="sheet-sub" id="mapChapterLabel" aria-live="polite">Глава 1 из 5</span>
+        <button type="button" class="btn btn-small" id="mapNextBtn" aria-label="Следующая глава">›</button>
+      </div>
+      <div class="campaign-map" id="campaignMap" role="group" aria-label="Уровни кампании: пять глав">
+        <svg class="map-chart" viewBox="0 0 1000 280" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path d="M140,190 C260,190 350,112 480,112 C610,112 710,174 840,174" fill="none" stroke="rgba(20,32,30,.55)" stroke-width="7.5" stroke-linecap="round"/>
+          <path d="M140,190 C260,190 350,112 480,112 C610,112 710,174 840,174" fill="none" stroke="rgba(243,229,195,.55)" stroke-width="5" stroke-dasharray="13 11" stroke-linecap="round"/>
+          <path d="M140,190 C260,190 350,112 480,112 C610,112 710,174 840,174" fill="none" stroke="rgba(233,168,58,.45)" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="map-acts" aria-hidden="true">
+          <span class="map-act act-settle">Пристань</span>
+          <span class="map-act act-reef">Деревня</span>
+          <span class="map-act act-strait">Канал</span>
+        </div>
+        <!-- level nodes are built by game.js (50 keyboard-accessible buttons) -->
+      </div>
+
+      <div class="select-lower">
+        <div class="briefing panel-chip" aria-live="polite">
+          <h3 id="levelBriefTitle">Уровень 1: Тихая пристань</h3>
+          <p id="levelBriefText"></p>
+          <p class="brief-meta" id="levelBriefMeta"></p>
+          <p class="brief-best" id="levelBest">Рекорд уровня: —</p>
+          <div class="weapon-shop" id="weaponShop" aria-labelledby="weaponShopTitle">
+            <div class="weapon-shop-head">
+              <strong id="weaponShopTitle">Оружейная лавка</strong>
+              <span class="weapon-wallet" id="weaponWallet" role="status" aria-live="polite">Огоньки: <b id="walletBalance">0</b></span>
+            </div>
+            <ul class="weapon-catalog" id="weaponCatalog" aria-label="Оружие, цены и наличие"></ul>
+            <label class="weapon-field" for="weaponSelect"><span>Выбор оружия</span>
+              <select id="weaponSelect" name="weapon"></select>
+            </label>
+            <p class="weapon-desc" id="weaponDesc"></p>
+            <div class="weapon-shop-actions">
+              <button type="button" class="btn btn-small weapon-buy-btn" id="buyWeaponBtn">Купить</button>
+            </div>
+            <p class="weapon-shop-msg" id="weaponShopMsg" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+
+        <div class="crew-panel">
+          <div class="pager-nav" aria-label="Листалка героев">
+            <button type="button" class="pager-btn" id="heroPrevBtn" aria-label="Предыдущий герой">‹</button>
+            <span class="pager-count" id="heroPagerCount" aria-live="polite">1 / 8</span>
+            <button type="button" class="pager-btn" id="heroNextBtn" aria-label="Следующий герой">›</button>
+          </div>
+          <div class="cards heroes crew-cards" role="group" aria-label="Герои">
+            <button type="button" class="card hero-card selected" data-hero="genzo" aria-pressed="true">
+              <span class="card-img"><img data-art="assets/genzo.webp" alt="Гэндзо на большой белой акуле"></span>
+              <span class="card-body">
+                <strong>Гэндзо</strong><em>Большая белая акула</em>
+                <span class="ability-name">Рывок сквозь дерево</span>
+                <span class="desc">Неуязвим во время рывка и ломает одну деревянную баррикаду за рывок. Самый прочный: 4 сердца.</span>
+                <span class="stats"><span>Скорость <i style="--v:55%"></i></span><span>Манёвр <i style="--v:60%"></i></span><span>Рывок <i style="--v:85%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="aya" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/aya.webp" alt="Ая на акуле-молоте"></span>
+              <span class="card-body">
+                <strong>Ая</strong><em>Акула-молот</em>
+                <span class="ability-name">Сонар</span>
+                <span class="card-lock">🔒 Откроется после уровня 3</span>
+                <span class="desc">Посылает волну сонара: расположенные рядом тайники с талисманами и проходы в зарослях открываются и становятся доступными.</span>
+                <span class="stats"><span>Скорость <i style="--v:70%"></i></span><span>Манёвр <i style="--v:95%"></i></span><span>Сонар <i style="--v:90%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="ren" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/ren.webp" alt="Рэн на акуле мако"></span>
+              <span class="card-body">
+                <strong>Рэн</strong><em>Акула мако</em>
+                <span class="ability-name">Сильный прыжок у поверхности</span>
+                <span class="card-lock">🔒 Откроется после уровня 6</span>
+                <span class="desc">Самая быстрая, но поворачивает тяжелее. У поверхности совершает дальний прыжок, сохраняя ход вперёд.</span>
+                <span class="stats"><span>Скорость <i style="--v:100%"></i></span><span>Манёвр <i style="--v:40%"></i></span><span>Прыжок <i style="--v:95%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="mika" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/expansion/heroes/mika.webp" alt="Мика на тигровой акуле"></span>
+              <span class="card-body">
+                <strong>Мика</strong><em>Тигровая акула</em>
+                <span class="ability-name">Рывок</span>
+                <span class="card-lock">🔒 Откроется после уровня 9</span>
+                <span class="desc">Прототип способности «Рывок»: быстрый бросок, неуязвимость на мгновение и прорыв деревянной баррикады.</span>
+                <span class="stats"><span>Скорость <i style="--v:68%"></i></span><span>Манёвр <i style="--v:74%"></i></span><span>Рывок <i style="--v:82%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="hana" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/expansion/heroes/hana.webp" alt="Хана на акуле-няньке"></span>
+              <span class="card-body">
+                <strong>Хана</strong><em>Акула-нянька</em>
+                <span class="ability-name">Сонар</span>
+                <span class="card-lock">🔒 Откроется после уровня 15</span>
+                <span class="desc">Прототип способности «Сонар»: волна открывает ближайшие тайники с талисманами и проходы в зарослях.</span>
+                <span class="stats"><span>Скорость <i style="--v:58%"></i></span><span>Манёвр <i style="--v:82%"></i></span><span>Сонар <i style="--v:88%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="nami" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/expansion/heroes/nami.webp" alt="Нами на черноперой акуле"></span>
+              <span class="card-body">
+                <strong>Нами</strong><em>Черноперая акула</em>
+                <span class="ability-name">Прыжок</span>
+                <span class="card-lock">🔒 Откроется после уровня 21</span>
+                <span class="desc">Прототип способности «Прыжок»: у поверхности совершает дальний прыжок вперёд, а в глубине — короткий рывок вверх.</span>
+                <span class="stats"><span>Скорость <i style="--v:86%"></i></span><span>Манёвр <i style="--v:72%"></i></span><span>Прыжок <i style="--v:90%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="tadao" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/expansion/heroes/tadao.webp" alt="Тадао на китовой акуле"></span>
+              <span class="card-body">
+                <strong>Тадао</strong><em>Китовая акула</em>
+                <span class="ability-name">Рывок</span>
+                <span class="card-lock">🔒 Откроется после уровня 30</span>
+                <span class="desc">Прототип способности «Рывок»: тяжёлый, но надёжный таран сквозь баррикады с запасом прочности в четыре сердца.</span>
+                <span class="stats"><span>Скорость <i style="--v:46%"></i></span><span>Манёвр <i style="--v:38%"></i></span><span>Рывок <i style="--v:80%"></i></span></span>
+              </span>
+            </button>
+            <button type="button" class="card hero-card" data-hero="kai-7" aria-pressed="false">
+              <span class="card-img"><img data-art="assets/expansion/heroes/kai-7.webp" alt="Кай-7 на трёхглазой плащеносной акуле"></span>
+              <span class="card-body">
+                <strong>Кай-7</strong><em>Плащеносная акула · три глаза</em>
+                <span class="ability-name">Сонар</span>
+                <span class="card-lock">🔒 Откроется после уровня 40</span>
+                <span class="desc">Прототип способности «Сонар»: три глаза замечают скрытые тайники и проходы в радиусе волны.</span>
+                <span class="stats"><span>Скорость <i style="--v:62%"></i></span><span>Манёвр <i style="--v:78%"></i></span><span>Сонар <i style="--v:94%"></i></span></span>
+              </span>
+            </button>
+          </div>
+          <p class="hero-lock-note" id="heroLockNote" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="sheet-foot">
+        <p id="selectSummary">Гэндзо · уровень 1 «Тихая пристань»</p>
+        <button type="button" class="btn btn-primary btn-big" id="startBtn">В путь — к маяку</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP -->
+  <section id="screen-help" class="screen hidden" aria-labelledby="helpTitle">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="helpTitle">Как играть</h2><button type="button" class="btn btn-small" data-back>Назад</button></div>
+      <div class="help-grid">
+        <div><h3>Цель</h3><p>Плывите всегда вправо и довезите сигнальный фонарь до кольца маяка у поверхности в конце маршрута. Собирайте светящиеся талисманы: они дают очки.</p></div>
+        <div><h3>Компьютер</h3><p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> или стрелки — движение с инерцией.<br><kbd>J</kbd> — огонь (удерживайте).<br><kbd>Пробел</kbd> — способность героя.<br><kbd>Esc</kbd> — пауза.</p></div>
+        <div><h3>Телефон</h3><p>Левый джойстик внизу слева — направление. Кнопка «Огонь» рядом со способностью — стрельба (удерживайте), крайняя кнопка справа — способность. Пауза — кнопка ❚❚ сверху справа, а кнопка со стрелками рядом — полноэкранный режим. Джойстик, огонь и способность работают одновременно разными пальцами. Игра ставится на паузу при сворачивании вкладки.</p></div>
+        <div><h3>Герои и оружие</h3><p>Кампания из 3 уровней открывается по порядку. Перед выходом на карте кампании выберите оружие: янтарный повторитель, фонарный луч или приливный гарпун. <strong>Гэндзо</strong> — рывок, неуязвим и ломает деревянную баррикаду.<br><strong>Ая</strong> — сонар открывает ближайшие тайники и тёмные заросли в каменных воротах.<br><strong>Рэн</strong> — прыжок у поверхности, не теряя хода.</p></div>
+        <div><h3>Опасности</h3><p>Столбы скал, кораллы и обломки отнимают сердце и отбрасывают назад, пока действует короткая неуязвимость. Фонари по пути — точки возрождения. Способность не обязательна: каждый уровень проходим и без неё, а через главные ворота в стене можно проплыть всегда. <strong>Барракуда</strong> после вспышки делает быстрый прямой бросок, <strong>крылатка</strong> — медленный короткий пульс; мурена и медуза патрулируют воду. Все хищники сначала вспыхивают предупреждающим кольцом — успейте уйти выше или ниже. Безобидные кои и косяки анчоусов просто плывут рядом и опасности не несут.</p></div>
+        <div><h3>Вода</h3><p>Над водой — небо и крыши, под ней — затопленные улицы. Поверхность примерно на верхней трети экрана: там Рэн прыгает, а маяк принимает фонарь.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="screen-settings" class="screen hidden overlay-dim" aria-labelledby="settingsTitle">
+    <div class="sheet sheet-narrow">
+      <div class="sheet-head"><h2 id="settingsTitle">Настройки</h2><button type="button" class="btn btn-small" id="settingsBackBtn">Готово</button></div>
+      <label class="field" for="volumeRange"><span>Громкость звуков</span><strong id="volumeValue">80%</strong></label>
+      <input type="range" id="volumeRange" min="0" max="100" step="1" value="80">
+      <label class="check-field"><input type="checkbox" id="muteCheck"> <span>Выключить звук</span></label>
+      <label class="check-field"><input type="checkbox" id="menuMusicCheck" checked> <span>Музыка в меню</span></label>
+      <p class="note">Настройка сохраняется на этом устройстве. Звуки включаются после первого нажатия или касания.</p>
+    </div>
+  </section>
+
+  <!-- PAUSE -->
+  <section id="screen-pause" class="screen hidden overlay-dim" aria-labelledby="pauseTitle">
+    <div class="sheet sheet-narrow center-sheet">
+      <h2 id="pauseTitle">Пауза</h2>
+      <p class="sheet-sub" id="pauseInfo">Фонарь ждёт. Вода — тоже.</p>
+      <div class="menu-col">
+        <button type="button" class="btn btn-primary btn-big" id="resumeBtn">Продолжить</button>
+        <button type="button" class="btn btn-big" id="restartBtn">Заново</button>
+        <button type="button" class="btn btn-big" id="pauseSettingsBtn">Настройки</button>
+        <button type="button" class="btn btn-big" id="pauseMenuBtn">В главное меню</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section id="screen-end" class="screen hidden overlay-dim" aria-labelledby="endTitle">
+    <div class="sheet sheet-narrow center-sheet">
+      <p class="eyebrow" id="endEyebrow">Маяк зажжён</p>
+      <h2 id="endTitle">Сигнал дошёл</h2>
+      <p id="endText">Талисманы собраны, фонарь доставлен.</p>
+      <div class="result-box" id="resultBox">
+        <div><span>Время</span><strong id="resTime">00:00</strong></div>
+        <div><span>Талисманы</span><strong id="resTalismans">0</strong></div>
+        <div><span>Очки</span><strong id="resScore">0</strong></div>
+        <div><span>Рекорд уровня</span><strong id="resBest">—</strong></div>
+        <div><span>Огоньки за заход</span><strong id="resCredited">+0</strong></div>
+        <div><span>Баланс огоньков</span><strong id="resBalance">0</strong></div>
+      </div>
+      <div class="menu-col">
+        <button type="button" class="btn btn-primary btn-big" id="nextBtn">Следующий маршрут</button>
+        <button type="button" class="btn btn-big" id="replayBtn">Пройти ещё раз</button>
+        <button type="button" class="btn btn-big" id="endMenuBtn">В главное меню</button>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="campaign-data.js?v=003"></script>
+<script src="game.js?v=003"></script>
+</body>
+</html>

@@ -1,0 +1,827 @@
+:root{
+  --ink:#1d1a14; --paper:#f3e5c3; --paper2:#e8d3a2; --sepia:#6b4e32; --gold:#e9a83a; --gold2:#c97b1e;
+  --teal:#214c52; --teal2:#163239; --red:#b13a2a; --panel:rgba(24,20,14,.86); --panel2:rgba(38,30,18,.92);
+  --focus:#ffd166; --radius:14px;
+  --splash-cover:none;
+  --splash-portrait:none;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#101613;color:var(--paper);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hidden{display:none!important}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+
+/* Stage keeps a 16:9 landscape field on any screen */
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);height:min(100vh,56.25vw);background:#24312d;overflow:hidden;box-shadow:0 0 0 1px rgba(243,229,195,.15)}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;background:#c9a86a}
+
+/* Buttons */
+.btn{appearance:none;border:2px solid rgba(243,229,195,.75);background:linear-gradient(180deg,rgba(52,40,24,.92),rgba(30,23,14,.92));color:var(--paper);border-radius:12px;padding:.72em 1.25em;font-weight:700;letter-spacing:.02em;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.18);transition:transform .08s,background .15s}
+.btn:hover{background:linear-gradient(180deg,#5a4426,#352712)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.45)}
+.btn-primary{background:linear-gradient(180deg,#e08a24,#a95d10);border-color:#ffe0a3;color:#fff7e0;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.btn-primary:hover{background:linear-gradient(180deg,#efa43d,#bd6b12)}
+.btn-big{font-size:clamp(15px,2.1vmin,21px);padding:.78em 1.4em;width:100%}
+.btn-small{width:auto;font-size:14px;padding:.5em 1em;flex:0 0 auto}
+.menu-col{display:flex;flex-direction:column;gap:10px;width:min(340px,100%)}
+.icon-btn{width:44px;height:44px;border-radius:10px;border:2px solid rgba(243,229,195,.7);background:rgba(30,23,14,.9);color:var(--paper);font-weight:900;cursor:pointer;font-size:15px}
+kbd{display:inline-block;min-width:1.8em;text-align:center;padding:.1em .4em;margin:0 .1em;border:1px solid #cbb27f;border-bottom-width:3px;border-radius:6px;background:#2b2113;color:#ffe9b8;font-family:inherit;font-weight:700}
+
+/* Screens */
+.screen{position:absolute;inset:0;z-index:20}
+.overlay-dim{background:rgba(8,12,11,.55);display:flex;align-items:center;justify-content:center;padding:14px}
+.sheet{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid rgba(243,229,195,.55);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,235,190,.12);padding:18px 20px;max-height:94%;overflow:auto;width:min(680px,94%)}
+.sheet-wide{width:min(1020px,96%)}
+.sheet-narrow{width:min(430px,94%)}
+.center-sheet{text-align:center}
+.center-sheet .menu-col{margin:14px auto 0}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px}
+.sheet h2{font-family:Georgia,"Times New Roman",serif;font-size:clamp(22px,3.4vmin,34px);margin:0 0 6px;color:#ffe9bb;letter-spacing:.01em}
+.sheet-sub{margin:0;color:#e4d3ab;font-size:14.5px;line-height:1.45}
+.sheet-foot{display:flex;align-items:center;gap:16px;justify-content:space-between;margin-top:14px;flex-wrap:wrap}
+.sheet-foot p{margin:0;font-weight:700;color:#ffe9bb}
+.sheet-foot .btn{width:auto}
+.eyebrow{letter-spacing:.16em;text-transform:uppercase;font-size:12px;font-weight:800;color:var(--gold);margin:0 0 8px}
+.note{color:#d8c69c;font-size:13.5px;line-height:1.5}
+
+/* Home / cover — wide geisha art is the seamless landscape menu background itself
+   (no framed hero image); phone portrait uses the dedicated portrait art (v7 block below) */
+#screen-home{background:linear-gradient(90deg,rgba(10,14,13,.86) 0%,rgba(10,14,13,.72) 36%,rgba(10,14,13,.30) 60%,rgba(10,14,13,0) 80%),linear-gradient(0deg,rgba(8,10,9,.50),rgba(8,10,9,0) 46%),var(--splash-cover) center center / cover no-repeat #171310;border:0}
+.home-panel{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;width:min(480px,58%);padding:24px 28px 24px 4.5%}
+.home-panel h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(38px,7.2vmin,76px);line-height:.98;margin:0 0 12px;color:#ffedbe;text-shadow:0 3px 0 rgba(0,0,0,.55),0 0 26px rgba(233,168,58,.25)}
+.home-lead{font-size:clamp(14px,1.9vmin,18px);line-height:1.5;color:#f6e8c6;margin:0 0 20px;max-width:38ch;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.home-foot{margin:16px 0 0;font-size:13px;color:#e8d9b0;text-shadow:0 1px 3px #000}
+
+/* Select cards */
+.cards{display:grid;gap:12px;margin-top:12px}
+.cards.heroes{grid-template-columns:repeat(3,1fr)}
+.cards.routes{grid-template-columns:repeat(3,1fr)}
+.card{text-align:left;background:linear-gradient(180deg,rgba(62,47,28,.95),rgba(34,26,16,.97));border:2px solid rgba(243,229,195,.35);border-radius:16px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card:hover{border-color:rgba(255,209,102,.8)}
+.card.selected{border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,168,58,.35),0 8px 22px rgba(0,0,0,.4)}
+.card-img{display:block;height:104px;border-radius:10px;overflow:hidden;background:#274b4f;border:1px solid rgba(0,0,0,.5)}
+.card-img img{width:100%;height:100%;object-fit:cover;object-position:center 42%;display:block}
+.hero-card .card-body,.route-card .card-body{display:flex;flex-direction:column;gap:5px;min-width:0}
+.card strong{font-family:Georgia,serif;font-size:19px;color:#ffe9bb}
+.card em{font-style:normal;color:#cfe0d2;font-size:13px;font-weight:700}
+.card .ability-name{color:var(--gold);font-weight:800;font-size:13.5px}
+.card .desc{color:#e9dcb9;font-size:13px;line-height:1.45}
+.card .stats{display:flex;flex-direction:column;gap:4px;margin-top:4px;font-size:11.5px;color:#d8c69c}
+.card .stats span{display:grid;grid-template-columns:64px 1fr;align-items:center;gap:8px}
+.card .stats i{display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.14);position:relative;overflow:hidden}
+.card .stats i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);background:linear-gradient(90deg,var(--gold2),var(--gold))}
+.card .best{margin-top:auto;padding-top:6px;border-top:1px dashed rgba(243,229,195,.35);color:#ffd98f;font-weight:800;font-size:13px}
+.route-card{min-height:118px}
+
+/* Help */
+.help-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+.help-grid h3{margin:4px 0 6px;color:#ffd98f;font-family:Georgia,serif;font-size:17px}
+.help-grid p{margin:0;color:#eee0ba;font-size:14px;line-height:1.55}
+
+/* Settings */
+.field{display:flex;justify-content:space-between;font-weight:800;margin:10px 0 8px;color:#ffe9bb}
+input[type=range]{width:100%;accent-color:var(--gold);height:34px}
+.check-field{display:flex;gap:10px;align-items:center;font-weight:700;margin:12px 0;cursor:pointer}
+.check-field input{width:22px;height:22px;accent-color:var(--gold)}
+
+/* Result */
+.result-box{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0;text-align:left}
+.result-box div{background:rgba(0,0,0,.3);border:1px solid rgba(243,229,195,.3);border-radius:12px;padding:10px 12px}
+.result-box span{display:block;font-size:12px;color:#d8c69c;text-transform:uppercase;letter-spacing:.08em}
+.result-box strong{font-size:21px;color:#ffe9bb}
+
+/* HUD */
+#hud{position:absolute;inset:0 auto auto 0;right:0;z-index:10;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px 12px;pointer-events:none}
+.panel-chip{background:rgba(22,18,11,.78);border:1.5px solid rgba(243,229,195,.5);border-radius:12px;padding:8px 12px;backdrop-filter:blur(2px)}
+.hud-left{display:flex;align-items:center;gap:12px;min-width:0}
+.hearts{display:flex;gap:3px}
+.heart{width:22px;height:20px;fill:#e5483c;stroke:#5c140d;stroke-width:1.2;filter:drop-shadow(0 1px 0 rgba(0,0,0,.6))}
+.heart.lost{fill:rgba(120,40,34,.35);stroke:rgba(243,229,195,.35)}
+.tally{display:flex;align-items:center;gap:7px;font-weight:900;color:#ffe9bb;white-space:nowrap}
+.talisman-icon{display:inline-flex;align-items:center;justify-content:center;width:15px;height:18px;flex:0 0 auto;filter:drop-shadow(0 0 5px rgba(240,140,36,.85))}
+.talisman-icon svg{display:block;width:100%;height:100%}
+.hero-name{font-weight:800;color:#cfe0d2;white-space:nowrap}
+.hud-center{min-width:180px;width:min(340px,38vw);text-align:center}
+.route-line{font-weight:800;color:#ffe9bb;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.progress-track{position:relative;height:10px;background:rgba(255,255,255,.16);border:1px solid rgba(243,229,195,.5);border-radius:6px;margin:7px 2px 4px}
+.progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--gold2),var(--gold));border-radius:6px}
+.progress-tick{position:absolute;top:-3px;width:3px;height:14px;background:#ffe9bb;transform:translateX(-50%)}
+.progress-beacon{position:absolute;right:-2px;top:-7px;width:12px;height:12px;border-radius:50%;background:#ffca55;border:2px solid #fff3cf;box-shadow:0 0 12px #e9a83a}
+.progress-labels{display:flex;justify-content:space-between;font-size:11px;color:#d8c69c}
+.hud-right{display:flex;align-items:center;gap:10px;pointer-events:auto}
+.timer{font-weight:900;font-variant-numeric:tabular-nums;color:#ffe9bb;font-size:17px}
+
+#goalToast,#hintToast{position:absolute;left:50%;transform:translateX(-50%);z-index:11;background:rgba(22,18,11,.85);border:1.5px solid rgba(255,209,102,.65);color:#ffeec2;border-radius:999px;padding:8px 16px;font-weight:800;font-size:14px;white-space:nowrap;max-width:94%}
+#goalToast{top:74px}
+#hintToast{bottom:118px;font-size:13px;font-weight:700;transition:opacity .8s}
+#hintToast.fade{opacity:0}
+#portraitHint{display:none;position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;background:#8a4b12;border:2px solid #ffd98f;color:#fff;border-radius:10px;padding:8px 14px;font-weight:900;font-size:14px;white-space:nowrap;max-width:95%}
+body.playing #portraitHint{display:none}
+
+/* Ability + joystick */
+#touchControls{position:absolute;inset:auto 0 0 0;z-index:12;height:0;pointer-events:none}
+#joystick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,240,200,.25),rgba(20,16,10,.72) 65%);border:2.5px solid rgba(243,229,195,.75);pointer-events:auto;touch-action:none;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#joystickKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#f7dc9d,#9a6a24 70%);border:2px solid #ffeec2;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#abilityBtn,#abilityBtnDesktop{position:absolute;pointer-events:auto;right:max(16px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));z-index:13;width:104px;height:104px;border-radius:50%;border:3px solid #ffe0a3;background:radial-gradient(circle at 35% 28%,#efa43d,#9a5510 72%);color:#fff7e0;font-weight:900;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.5);touch-action:none;overflow:hidden}
+#abilityBtnDesktop{position:absolute;width:158px;height:52px;border-radius:14px;font-size:14px}
+#abilityBtn .ability-key,#abilityBtnDesktop .ability-key{display:block;font-size:11px;font-weight:700;opacity:.9;margin-top:3px}
+#abilityLabel,#abilityLabelDesktop{position:relative;z-index:2}
+#abilityCooldown{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(10,10,8,.55);z-index:1}
+#abilityCooldownDesktop{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(10,10,8,.6);border-radius:0 0 12px 12px;transform-origin:left}
+#abilityBtn.ready,#abilityBtnDesktop.ready{box-shadow:0 0 0 3px rgba(255,209,102,.5),0 8px 22px rgba(0,0,0,.5)}
+#abilityBtn:active{transform:scale(.96)}
+/* Desktop / fine pointer: small ability chip, no joystick */
+@media (pointer:fine){
+  #touchControls{display:none!important}
+  #abilityBtnDesktop{display:block!important}
+  #abilityBtnDesktop.hidden{display:none!important}
+}
+@media (pointer:coarse){
+  #touchControls:not(.hidden){display:block}
+  #touchControls:not(.hidden) #joystick{display:block}
+  #abilityBtnDesktop{display:none!important}
+}
+@media (max-height:480px){
+  #joystick{width:104px;height:104px;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  #abilityBtn{width:88px;height:88px;right:max(12px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom))}
+}
+body.touch #joystick{display:block}
+
+/* Responsive / portrait */
+@media (max-height:560px){
+  .card-img{height:52px}
+  .card .stats{display:none}
+  .card .desc{font-size:11.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card strong{font-size:16px}
+  .route-card{min-height:0}
+  .cards{margin-top:8px;gap:8px}
+  .sheet{padding:12px 14px}
+  .sheet-head{margin-bottom:6px}
+  .sheet h2{font-size:21px}
+  .sheet-sub{display:none}
+  .sheet-foot{margin-top:8px}
+  .sheet-foot .btn{padding:.5em 1.1em;font-size:15px}
+  .home-panel{padding-top:10px}
+  .home-lead{display:none}
+}
+@media (max-height:520px){
+  #hintToast{bottom:158px;font-size:12px;padding:6px 12px}
+  #goalToast{top:66px;font-size:12.5px}
+}
+@media (max-width:760px){
+  .home-panel{width:66%;padding-left:5%}
+  .cards.heroes,.cards.routes{grid-template-columns:repeat(3,1fr);gap:8px}
+  .card{padding:7px}
+  .card strong{font-size:15px}
+  .card .desc{font-size:11.5px}
+  .hero-name{display:none}
+  .hud-center{width:32vw;min-width:118px}
+  .route-line{font-size:11.5px}
+  .help-grid{grid-template-columns:1fr}
+}
+@media (orientation:portrait) and (max-width:900px){
+  #portraitHint{display:block}
+  body.playing #portraitHint{display:block}
+  .home-panel{width:100%;justify-content:flex-end;padding:18px 18px 22px;background:linear-gradient(0deg,rgba(8,10,9,.75),rgba(8,10,9,0) 62%)}
+  .home-panel h1{font-size:clamp(34px,11vw,54px)}
+  .home-lead{font-size:14px}
+  .menu-col{width:min(340px,92%)}
+  .cards.heroes,.cards.routes{grid-template-columns:1fr}
+  .card-img{height:74px}
+  .sheet-wide{width:96%}
+}
+
+/* --- Polish: touch targets, quiet secondaries, obvious selection --- */
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;text-align:center}
+.btn:not(.btn-primary){background:linear-gradient(180deg,rgba(54,42,26,.78),rgba(30,23,14,.78));border-color:rgba(243,229,195,.42);box-shadow:none;color:#e7d6ae}
+.btn:not(.btn-primary):hover{background:rgba(74,56,32,.85)}
+.home-panel .btn:not(.btn-primary){justify-content:flex-start;background:rgba(22,17,10,.5);border-color:rgba(243,229,195,.34);backdrop-filter:blur(3px)}
+.home-panel .btn:not(.btn-primary):hover{background:rgba(42,32,18,.72);border-color:rgba(255,209,102,.6)}
+input[type=range]{height:44px}
+.check-field{min-height:44px;padding:6px 8px;border:1px solid transparent;border-radius:10px}
+.check-field:has(input:checked){background:rgba(233,168,58,.14);border-color:rgba(233,168,58,.55);color:#ffe9bb}
+.card{position:relative}
+.card.selected,.card[aria-pressed="true"]{border-color:var(--gold);box-shadow:0 0 0 3px rgba(233,168,58,.5),0 10px 24px rgba(0,0,0,.45);background:linear-gradient(180deg,rgba(96,72,38,.97),rgba(46,34,18,.98))}
+.card.selected::after,.card[aria-pressed="true"]::after{content:"✓";position:absolute;top:8px;right:8px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(180deg,#efa43d,#a95d10);border:2px solid #ffe9bb;color:#fff7e0;font-size:15px;font-weight:900;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.5);z-index:2}
+/* Select CTA stays reachable while the sheet scrolls */
+.sheet-foot{position:sticky;bottom:-18px;z-index:6;margin:14px -20px -18px;padding:12px 20px;background:linear-gradient(180deg,#241a10,#1a140d);border-top:1px solid rgba(243,229,195,.28);border-radius:0 0 16px 16px;box-shadow:0 -8px 18px rgba(0,0,0,.25)}
+
+/* --- Polish: portrait menus fill the viewport; gameplay keeps 16:9 --- */
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-home:not(.hidden)) #stage,
+  body:has(#screen-help:not(.hidden)) #stage,
+  body:has(#screen-settings:not(.hidden)) #stage,
+  body:has(#screen-select:not(.hidden)) #stage{left:0;top:0;transform:none;width:100vw;height:100vh;height:100dvh;overflow:hidden;box-shadow:none;background:#141a17}
+  body:has(#screen-home:not(.hidden)) #game,
+  body:has(#screen-help:not(.hidden)) #game,
+  body:has(#screen-settings:not(.hidden)) #game,
+  body:has(#screen-select:not(.hidden)) #game{display:none}
+  #screen-home,#screen-help,#screen-select,#screen-settings{overflow-y:auto;overscroll-behavior:contain}
+  #screen-settings{display:block;padding:0}
+  .home-panel{min-height:100%;height:auto;width:100%;justify-content:flex-end;padding:max(20px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+  .home-panel .eyebrow{text-shadow:0 1px 3px #000}
+  .home-lead{display:block}
+  .menu-col{width:min(340px,100%)}
+  body:has(#screen-select:not(.hidden)) #screen-select .sheet,
+  body:has(#screen-help:not(.hidden)) #screen-help .sheet,
+  body:has(#screen-settings:not(.hidden)) #screen-settings .sheet{width:100%;max-width:720px;min-height:100vh;min-height:100dvh;max-height:none;margin:0 auto;border:0;border-radius:0;overflow:visible;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+  body:has(#screen-help:not(.hidden)) #screen-help .sheet,
+  body:has(#screen-settings:not(.hidden)) #screen-settings .sheet{padding-bottom:max(20px,env(safe-area-inset-bottom))}
+  body:has(#screen-select:not(.hidden)) #screen-select .sheet-foot{bottom:0;margin-bottom:0;margin-left:calc(-1 * max(18px,env(safe-area-inset-left)));margin-right:calc(-1 * max(18px,env(safe-area-inset-right)));padding:12px max(18px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));border-radius:0}
+  #screen-select .sheet-sub{display:block}
+  #screen-select .card-img{height:96px}
+  /* Rotate hint: gameplay only, in the letterbox above the 16:9 stage */
+  #portraitHint{display:none}
+  body.playing #stage{overflow:visible}
+  body.playing #portraitHint{display:block;top:-46px;width:max-content;max-width:92vw;white-space:normal;text-align:center;font-size:12.5px;line-height:1.35;padding:7px 12px;pointer-events:none}
+}
+
+/* --- Polish: short phone landscape (~640×360) --- */
+@media (orientation:landscape) and (max-height:480px){
+  .overlay-dim{padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  #hud{padding-top:max(10px,env(safe-area-inset-top));padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  .home-panel{justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+  .home-panel h1{font-size:clamp(30px,10vh,42px);margin-bottom:8px}
+  .home-foot{margin-top:8px;font-size:12px}
+  .menu-col{gap:7px}
+  .btn-big{padding:.5em 1.2em}
+  .result-box{margin:10px 0}
+  .result-box div{padding:7px 10px}
+  .result-box strong{font-size:18px}
+  .sheet-foot{bottom:-12px;margin:10px -14px -12px;padding:10px 14px max(10px,env(safe-area-inset-bottom))}
+}
+
+/* --- Polish: reduced motion --- */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .btn:active{transform:none}
+}
+
+/* --- v2: quiet cargo label + separate desktop/touch hints --- */
+.cargo-label{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:rgba(243,229,195,.72);white-space:nowrap}
+.cargo-label::before{content:"";width:7px;height:7px;border-radius:50%;background:#ffca55;box-shadow:0 0 8px rgba(233,168,58,.85);flex:0 0 auto}
+.hud-left{flex-wrap:wrap}
+.hint-touch{display:none}
+body.touch .hint-touch{display:inline}
+body.touch .hint-desktop{display:none}
+body.touch #abilityBtn .ability-key{display:none}
+@media (max-width:760px){
+  .cargo-label{font-size:10px}
+}
+
+/* --- v4: portrait play — full-viewport stage, isolated 16:9 canvas, HUD above / deck below ---
+   body.in-game is set for playing/paused/won/lost and for settings opened from pause,
+   so the zones below stay put (no jump) until the player returns to a menu screen. */
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #stage{
+    --p-hud-h:clamp(48px,7dvh,54px);
+    --p-hint-h:clamp(26px,4.2dvh,32px);
+    --p-rotate-h:24px;
+    --p-deck-h:clamp(136px,24dvh,182px);
+    --p-joy:clamp(84px,22vw,96px);
+    --p-ability:clamp(68px,18vw,76px);
+    left:0;top:0;transform:none;width:100%;height:100vh;height:100dvh;
+    display:grid;grid-template-columns:minmax(0,1fr);
+    grid-template-rows:var(--p-hud-h) minmax(var(--p-hint-h),auto) minmax(0,1fr) var(--p-rotate-h) var(--p-deck-h);
+    grid-template-areas:"hud" "hint" "game" "rotate" "deck";
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background:linear-gradient(180deg,#174047 0%,#12333a 52%,#0e272d 100%);
+    overflow:hidden;box-shadow:none;
+  }
+  body.in-game #game{
+    grid-area:game;position:relative;inset:auto;display:block!important;
+    width:min(100%,max(240px,calc((100dvh - var(--p-hud-h) - 52px - var(--p-rotate-h) - var(--p-deck-h)) * 16 / 9)));
+    max-width:100%;max-height:100%;aspect-ratio:16/9;height:auto;
+    justify-self:center;align-self:center;background:#c9a86a;
+    box-shadow:0 10px 28px rgba(0,0,0,.28),0 0 0 1px rgba(243,229,195,.14);
+  }
+  body.in-game #hud{
+    grid-area:hud;position:relative;inset:auto;width:100%;height:100%;min-height:0;
+    display:flex;align-items:center;justify-content:space-between;gap:6px;
+    padding:2px 8px;pointer-events:none;
+  }
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.84);border-color:rgba(243,229,195,.42)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:5px;min-width:0;padding:4px 6px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .hearts{gap:1px;flex:0 0 auto}
+  body.in-game .heart{width:15px;height:13px;flex:0 0 auto}
+  body.in-game .tally{font-size:11px;gap:3px;flex:0 0 auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+  body.in-game .talisman-icon{width:12px;height:15px;flex:0 0 auto}
+  body.in-game .hud-center{flex:1 1 auto;width:auto;min-width:54px;max-width:176px;text-align:center}
+  body.in-game .route-line{font-size:11px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-tick{top:-2px;height:10px}
+  body.in-game .progress-labels{display:none}
+  body.in-game .hud-right{gap:5px;flex:0 0 auto}
+  body.in-game .timer{font-size:15px}
+  body.in-game #pauseBtn{width:44px;height:44px;min-width:44px;min-height:44px;font-size:13px}
+  body.in-game #goalToast{display:none!important}
+  body.in-game #hintToast{
+    grid-area:hint;position:relative;left:auto;top:auto;bottom:auto;transform:none;width:auto;
+    justify-self:center;align-self:center;max-width:calc(100% - 20px);margin:0;
+    padding:5px 11px;font-size:11.5px;line-height:1.25;font-weight:700;white-space:normal;text-align:center;
+    background:rgba(13,31,36,.88);border:1px solid rgba(255,209,102,.48);color:#ffeec2;border-radius:999px;
+  }
+  body.in-game #portraitHint{
+    grid-area:rotate;position:relative;left:auto;top:auto;transform:none;width:auto;z-index:2;
+    justify-self:center;align-self:center;max-width:calc(100% - 24px);
+    background:rgba(13,31,36,.9);border:1px solid rgba(243,229,195,.35);color:#d9e8dc;
+    border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  }
+  body.in-game #portraitHint{display:none!important}
+  body.playing #portraitHint{display:block!important}
+  body.in-game #touchControls{
+    grid-area:deck;position:relative;inset:auto;width:100%;height:100%;pointer-events:none;background:transparent;
+  }
+  body.in-game #joystick{
+    left:max(18px,env(safe-area-inset-left));bottom:calc((var(--p-deck-h) - var(--p-joy)) / 2);
+    width:var(--p-joy);height:var(--p-joy);
+  }
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{
+    right:max(18px,env(safe-area-inset-right));bottom:calc((var(--p-deck-h) - var(--p-ability)) / 2);
+    width:var(--p-ability);height:var(--p-ability);font-size:clamp(12px,3.2vw,14px);
+  }
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+  body.in-game #announcer{top:0;left:0}
+  /* Pause / results / settings-from-pause overlay the same zones; the stage itself does not move. */
+  body.in-game #screen-settings:not(.hidden){display:flex!important;align-items:center;justify-content:center;padding:14px;overflow:hidden}
+  body.in-game #screen-settings:not(.hidden) .sheet{width:min(430px,94%)!important;min-height:0!important;max-height:94%;margin:0!important;border-radius:18px;overflow:auto;padding:18px 20px}
+  body.in-game #screen-pause:not(.hidden) .sheet,body.in-game #screen-end:not(.hidden) .sheet{max-height:calc(100% - 8px)}
+}
+
+/* --- v4: short landscape play — compact HUD in safe margins, corner controls, no toasts --- */
+@media (orientation:landscape) and (max-height:430px){
+  body{background:#10282d}
+  body.in-game #stage{
+    --l-joy:clamp(76px,24vh,96px);--l-joy:clamp(76px,24dvh,96px);
+    --l-ability:clamp(76px,22vh,88px);--l-ability:clamp(76px,22dvh,88px);
+    width:min(100vw,177.78dvh);height:min(100dvh,56.25vw);
+    background:linear-gradient(180deg,#174047,#0e272d);
+  }
+  body.in-game #hud{
+    padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));
+    gap:8px;align-items:flex-start;
+  }
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.8)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:8px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .heart{width:18px;height:16px}
+  body.in-game .hud-center{width:min(300px,34vw);min-width:132px}
+  body.in-game .route-line{font-size:11.5px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-labels{display:none}
+  body.in-game .timer{font-size:15px}
+  body.in-game #pauseBtn{width:36px;height:36px}
+  body.in-game #goalToast,body.in-game #hintToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #joystick{width:var(--l-joy);height:var(--l-joy);left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{width:var(--l-ability);height:var(--l-ability);right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:13px}
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+}
+
+/* --- v5 defaults: pager navigation stays hidden outside phone portrait --- */
+.pager-nav{display:none}
+.fs-btn svg{display:block}
+#fsNotice{position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 48px));transform:translateX(-50%);z-index:60;background:rgba(22,18,11,.94);border:2px solid rgba(255,209,102,.8);color:#ffeec2;border-radius:12px;padding:10px 16px;font-weight:800;font-size:14px;line-height:1.4;text-align:center;width:min(430px,calc(100% - 24px));box-shadow:0 10px 28px rgba(0,0,0,.5)}
+
+/* --- v7: phone portrait title — portrait art is the one full-stage menu background,
+   edge-to-edge cover (composition centered top) under the eyebrow/title/buttons.
+   Only a soft lower gradient plus a subtle left gradient darken it, so the upper
+   face stays clear with no stripe or solid card; content is bottom-aligned over
+   the art through a semi-transparent dark area. Landscape/PC keeps the wide art. --- */
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-home:not(.hidden)) #screen-home{
+    background:
+      linear-gradient(90deg,rgba(10,14,13,.38) 0%,rgba(10,14,13,.14) 42%,rgba(10,14,13,0) 68%),
+      linear-gradient(0deg,rgba(8,10,9,.52) 0%,rgba(8,10,9,.30) 34%,rgba(8,10,9,.08) 58%,rgba(8,10,9,0) 74%),
+      var(--splash-portrait) center top / cover no-repeat #171310;
+  }
+  body:has(#screen-home:not(.hidden)) .home-panel{
+    min-height:100%;
+    height:auto;
+    justify-content:flex-end;
+    padding-top:calc(max(20px,env(safe-area-inset-top)) + 30dvh);
+    padding-right:max(18px,env(safe-area-inset-right));
+    padding-bottom:max(22px,env(safe-area-inset-bottom));
+    padding-left:max(18px,env(safe-area-inset-left));
+    background:linear-gradient(0deg,rgba(8,10,9,.46) 0%,rgba(8,10,9,.22) 52%,rgba(8,10,9,0) 80%);
+    border:0;
+  }
+  body:has(#screen-home:not(.hidden)) .home-panel .menu-col{width:min(340px,100%)}
+}
+
+/* --- v5: phone portrait pickers — one card at a time, pagers, swipe, page-turn --- */
+@media (orientation:portrait) and (max-width:640px){
+  .pager-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+  .pager-btn{width:48px;height:48px;min-width:48px;min-height:48px;border-radius:50%;border:2px solid rgba(243,229,195,.7);background:linear-gradient(180deg,#5a4426,#352712);color:#ffe9bb;font-size:26px;font-weight:900;line-height:1;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.45)}
+  .pager-btn:active{transform:translateY(2px)}
+  .pager-count{font-weight:900;font-size:15px;color:#ffe9bb;font-variant-numeric:tabular-nums;letter-spacing:.06em;text-align:center}
+  #screen-select .cards{display:block;position:relative;perspective:950px;touch-action:pan-y;margin-top:10px}
+  #screen-select .cards .card{display:none;width:100%}
+  #screen-select .cards .card.pager-active{display:flex}
+  #screen-select .card-img{height:clamp(104px,20dvh,160px)}
+  #screen-select .card-img img{object-fit:contain;background:#274b4f}
+  #screen-select .route-card{min-height:0}
+  #screen-select .route-card .desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  #screen-select .cards.turn-next .card.pager-active{animation:pageTurnNext .38s ease-out}
+  #screen-select .cards.turn-prev .card.pager-active{animation:pageTurnPrev .38s ease-out}
+  #screen-select .cards.turn-next::after,#screen-select .cards.turn-prev::after{content:"";position:absolute;top:4px;bottom:4px;width:44%;pointer-events:none;z-index:3;animation:creaseFade .38s ease-out}
+  #screen-select .cards.turn-next::after{left:0;background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(0,0,0,.34) 72%,transparent)}
+  #screen-select .cards.turn-prev::after{right:0;background:linear-gradient(270deg,rgba(255,255,255,.14),rgba(0,0,0,.34) 72%,transparent)}
+}
+@keyframes pageTurnNext{0%{transform:perspective(950px) rotateY(-34deg);transform-origin:left center;opacity:.35;box-shadow:-18px 0 34px rgba(0,0,0,.45)}100%{transform:perspective(950px) rotateY(0deg);transform-origin:left center;opacity:1}}
+@keyframes pageTurnPrev{0%{transform:perspective(950px) rotateY(34deg);transform-origin:right center;opacity:.35;box-shadow:18px 0 34px rgba(0,0,0,.45)}100%{transform:perspective(950px) rotateY(0deg);transform-origin:right center;opacity:1}}
+@keyframes creaseFade{0%{opacity:1}100%{opacity:0}}
+
+/* --- v5: short landscape selection stays 3-up and scrollable to the start button --- */
+@media (orientation:landscape) and (max-height:480px){
+  #screen-select .sheet{overflow-y:auto}
+  #screen-select .pager-nav{display:none}
+}
+
+/* --- v5: portrait gameplay — canvas fills the space between HUD and a compact deck --- */
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #stage{
+    --p-hud-h:clamp(48px,7dvh,54px);
+    --p-deck-h:clamp(92px,15dvh,105px);
+    --p-joy:calc(var(--p-deck-h) - 14px);
+    --p-ability:calc(var(--p-deck-h) - 24px);
+    grid-template-rows:var(--p-hud-h) minmax(0,1fr) var(--p-deck-h);
+    grid-template-areas:"hud" "game" "deck";
+  }
+  body.in-game #game{width:100%;height:100%;min-height:0;aspect-ratio:auto;justify-self:stretch;align-self:stretch;box-shadow:none}
+  body.in-game #hintToast,body.in-game #goalToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #fullscreenBtnGame{width:44px;height:44px;min-width:44px;min-height:44px}
+}
+
+/* --- v5: short wide phone landscape — fill the viewport, corner controls in safe margins --- */
+@media (orientation:landscape) and (max-height:500px){
+  body.in-game #stage{left:0;top:0;transform:none;width:100vw;width:100dvw;height:100vh;height:100dvh;background:linear-gradient(180deg,#174047,#0e272d)}
+  body.in-game #hud{padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left));gap:8px;align-items:flex-start}
+  body.in-game #hud .panel-chip{padding:5px 9px;border-radius:10px;background:rgba(13,31,36,.8)}
+  body.in-game .hud-left{flex-wrap:nowrap;gap:8px}
+  body.in-game .hero-name,body.in-game .cargo-label{display:none!important}
+  body.in-game .heart{width:18px;height:16px}
+  body.in-game .hud-center{width:min(300px,34vw);min-width:132px}
+  body.in-game .route-line{font-size:11.5px;line-height:1.15}
+  body.in-game .progress-track{height:7px;margin:4px 1px 0}
+  body.in-game .progress-labels{display:none}
+  body.in-game .timer{font-size:15px}
+  body.in-game #fullscreenBtnGame,body.in-game #pauseBtn{width:40px;height:40px;min-width:40px;min-height:40px}
+  body.in-game #goalToast,body.in-game #hintToast,body.in-game #portraitHint{display:none!important}
+  body.in-game #joystick{width:clamp(76px,24dvh,96px);height:clamp(76px,24dvh,96px);left:max(14px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom))}
+  body.in-game #joystickKnob{width:44px;height:44px}
+  body.in-game #abilityBtn{width:clamp(76px,22dvh,90px);height:clamp(76px,22dvh,90px);right:max(14px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));font-size:13px}
+  body.in-game #abilityLabel{white-space:nowrap;line-height:1.1}
+}
+
+/* --- <=420px portrait HUD: hearts/tally stacked in one content-width chip (<=86x~35px, fits 48px HUD) --- */
+@media (orientation:portrait) and (max-width:420px){
+  body.in-game #hud .panel-chip.hud-left{flex:0 0 auto;flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;padding:3px 5px;max-width:86px}
+  body.in-game #hud .hearts{justify-content:center;gap:1px;flex:0 0 auto}
+  body.in-game #hud .tally{justify-content:center;line-height:1;flex:0 0 auto}
+}
+
+/* --- v9: centered home over the same wide geisha art (full bleed, face stays clear) ---
+   No side sidebar: the title block sits below-center and the menu is a centered
+   horizontal row; only bottom shading darkens the art behind the text/buttons. */
+#screen-home{background:linear-gradient(0deg,rgba(8,10,9,.68) 0%,rgba(8,10,9,.42) 30%,rgba(8,10,9,.10) 55%,rgba(8,10,9,0) 72%),radial-gradient(ellipse 90% 55% at 50% 108%,rgba(8,10,9,.45),rgba(8,10,9,0) 70%),var(--splash-cover) center center / cover no-repeat #171310}
+.splash-nav{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;position:relative;z-index:3}
+.splash-btn{width:36px;height:36px;min-width:36px;min-height:36px;border-radius:50%;border:1.5px solid rgba(243,229,195,.5);background:rgba(24,20,14,.5);color:#ffe9bb;font-size:21px;font-weight:900;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0;touch-action:manipulation;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.splash-btn:hover,.splash-btn:focus-visible{border-color:#ffd166;background:rgba(42,32,18,.78)}
+.splash-btn:active{transform:translateY(1px)}
+.splash-count{min-width:2.8em;text-align:center;font-size:12px;font-weight:800;color:#ffe9bb;text-shadow:0 1px 3px #000;font-variant-numeric:tabular-nums;letter-spacing:.05em}
+.home-panel{width:100%;height:100%;margin:0 auto;align-items:center;justify-content:flex-end;text-align:center;padding:20px 24px max(18px,env(safe-area-inset-bottom))}
+.home-panel h1{text-align:center}
+.home-lead{max-width:52ch;margin-left:auto;margin-right:auto;text-align:center}
+.home-panel .menu-col{flex-direction:row;flex-wrap:wrap;justify-content:center;width:auto;max-width:96%}
+.home-panel .btn-big{width:auto;padding:.72em 1.5em}
+.home-panel .btn-primary.btn-big{padding:.78em 1.9em}
+.home-foot{text-align:center}
+
+/* --- v9: campaign map + briefing + crew --- */
+.map-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+.map-legend .lg-done{color:#ffd98f;font-weight:800}
+.map-legend .lg-current{color:#9fe8d8;font-weight:800}
+.map-legend .lg-locked{color:#cbb694;font-weight:700}
+.campaign-map{--map-inset-x:14px;position:relative;height:252px;margin-top:10px;border:2px solid rgba(243,229,195,.45);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art, none) center center/cover no-repeat,linear-gradient(180deg,#1d454c,#122e33);background-color:#1d454c;box-shadow:inset 0 0 34px rgba(0,0,0,.38)}
+.map-chart{position:absolute;top:0;left:var(--map-inset-x,14px);width:calc(100% - 2 * var(--map-inset-x,14px));height:100%}
+.map-acts{position:absolute;top:8px;left:30px;right:30px;height:24px;z-index:3;pointer-events:none}
+.map-act{position:absolute;top:0;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:rgba(12,26,28,.58);border:1px solid rgba(243,229,195,.42);color:#ffe9bb;font-family:Georgia,serif;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;backdrop-filter:blur(2px)}
+.act-settle{left:16%}
+.act-reef{left:49%}
+.act-strait{left:82%}
+.camp-node{position:absolute;z-index:2;transform:translate(-50%,-50%);width:52px;height:52px;min-width:48px;min-height:48px;border-radius:50%;border:2.5px solid rgba(243,229,195,.8);background:linear-gradient(180deg,#4a3a20,#2c2110);color:#ffe9bb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5);padding:2px}
+.camp-node:hover{border-color:#ffd166}
+.camp-node .node-num{font-weight:900;font-size:16px;line-height:1}
+.camp-node .node-state{font-size:10.5px;line-height:1;color:#9fe8d8}
+.camp-node.completed{background:linear-gradient(180deg,#7a5a1e,#4d3a10);border-color:#ffd166}
+.camp-node.completed .node-state{color:#ffe9bb;font-size:13px}
+.camp-node.current{background:linear-gradient(180deg,#e08a24,#a95d10);border-color:#ffe9bb;animation:nodePulse 1.6s ease-in-out infinite}
+.camp-node.current .node-state{color:#fff7e0}
+.camp-node.locked{background:linear-gradient(180deg,#3a3630,#23201b);border-color:rgba(243,229,195,.35);color:#a99c82;opacity:.82}
+.camp-node.locked .node-num{font-size:13px}
+.camp-node.locked .node-state{font-size:11px;color:#cbb694}
+.camp-node.selected{outline:3px solid #fff3cf;outline-offset:2px}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 0 3px rgba(255,209,102,.45),0 4px 14px rgba(0,0,0,.5)}50%{box-shadow:0 0 0 7px rgba(255,209,102,.12),0 4px 14px rgba(0,0,0,.5)}}
+.select-lower{display:grid;grid-template-columns:minmax(240px,.85fr) 1.35fr;gap:12px;margin-top:12px;align-items:start}
+.briefing h3{margin:2px 0 6px;font-family:Georgia,serif;font-size:18px;color:#ffe9bb}
+.briefing p{margin:0 0 6px;color:#e9dcb9;font-size:13.5px;line-height:1.5}
+.briefing .brief-meta{color:#cfe0d2;font-weight:700}
+.briefing .brief-best{color:#ffd98f;font-weight:800;margin-bottom:0}
+.crew-cards{margin-top:0}
+.crew-cards .card-img{height:70px}
+.crew-cards .card .desc{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card-lock{display:none;color:#ffd166;font-weight:800;font-size:12.5px}
+.hero-card.locked .card-lock{display:block}
+.hero-card.locked .card-img{filter:grayscale(.8) brightness(.62)}
+.hero-card.locked{cursor:pointer}
+.hero-lock-note{min-height:1.35em;margin:8px 2px 0;color:#ffd98f;font-weight:700;font-size:13px}
+.btn[disabled]{opacity:.55;cursor:not-allowed;filter:grayscale(.4)}
+
+/* v9: landscape short screens — home stays below-center and compact, map shrinks */
+@media (orientation:landscape) and (max-height:560px){
+  .campaign-map{height:168px}
+  .camp-node{width:44px;height:44px;min-width:44px;min-height:44px}
+  .crew-cards .card-img{height:42px}
+  .briefing p{font-size:12.5px}
+}
+@media (orientation:landscape) and (max-height:480px){
+  .splash-nav{margin-top:4px;gap:6px}
+  .splash-btn{width:30px;height:30px;min-width:30px;min-height:30px;font-size:18px}
+  .home-panel{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .home-panel h1{font-size:clamp(28px,8vh,40px);margin-bottom:6px}
+  .home-panel .eyebrow{font-size:10.5px;margin-bottom:3px}
+  .home-lead{display:none}
+  .home-foot{margin-top:8px;font-size:11.5px}
+  .home-panel .menu-col{gap:8px}
+  .home-panel .btn-big{padding:.45em 1.1em;font-size:14px}
+}
+
+/* v9: portrait phone — home menu is a centered column over the portrait art,
+   the campaign map grows vertically (all nodes reachable by scrolling, no pan) */
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-home:not(.hidden)) .home-panel{align-items:center;text-align:center}
+  .home-panel .menu-col{flex-direction:column;flex-wrap:nowrap;align-items:stretch;width:min(340px,100%)}
+  .home-panel .btn-big{width:100%}
+  /* v10 portrait phones: near-square mobile chart full-bleed at 4:3 (exact fit, no contain letterbox/crop); node % positions unchanged */
+  .campaign-map{height:auto;aspect-ratio:4/3;background:linear-gradient(180deg,rgba(10,24,26,.20),rgba(10,24,26,.06) 38%,rgba(10,24,26,.26)),var(--map-art-mobile, none) center center/100% 100% no-repeat,linear-gradient(180deg,#1d454c,#122e33)}
+  .select-lower{grid-template-columns:1fr}
+  .map-legend{gap:2px 10px}
+}
+@media (orientation:portrait) and (max-width:640px){
+  .camp-node{width:46px;height:46px;min-width:44px;min-height:44px}
+  .map-act{font-size:12px;padding:3px 9px}
+  .briefing h3{font-size:17px}
+}
+
+/* --- v9 final correction: center the campaign sheet on desktop/landscape ---
+   #screen-select had no centering (a plain block child pinned the wide sheet
+   to the top-left at left:0). Grid place-items centers it on both axes where
+   it fits; the sheet keeps its own internal scroll (sticky start button stays
+   reachable) over a subtly shaded backdrop. Portrait phones (<=900px) below
+   keep the earlier full-width, page-scrolling layout untouched. */
+#screen-select:not(.hidden){
+  display:grid;
+  place-items:center;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  background:linear-gradient(180deg,rgba(8,12,11,.62),rgba(8,12,11,.45));
+  overflow:hidden;
+}
+#screen-select:not(.hidden) > .sheet-wide{
+  justify-self:center;
+  align-self:center;
+  width:min(1020px,100%);
+  max-height:96%;
+  margin:0 auto;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
+/* Compact crew on wide screens: role on one line, description at most 2 lines */
+@media (min-width:901px){
+  .crew-cards .card .desc{-webkit-line-clamp:2;line-clamp:2}
+  .crew-cards .card em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+/* Short desktop/landscape stage (e.g. 1280x720): shrink chart + crew art so the
+   whole sheet, start button included, fits the 96% height without scrolling */
+@media (orientation:landscape) and (min-width:901px) and (max-height:820px){
+  .campaign-map{height:204px}
+  .crew-cards .card-img{height:54px}
+  .select-lower{margin-top:10px}
+  .briefing p{font-size:13px;line-height:1.4}
+}
+/* Compact landscape phones: keep the legend visible, chart a touch shorter */
+@media (orientation:landscape) and (max-height:560px){
+  #screen-select .sheet-sub{display:block}
+  .campaign-map{height:158px}
+}
+/* Portrait phones: full-width sheet with deliberate page scroll (unchanged),
+   and a wider inner chart margin so edge nodes stay fully unclipped. */
+@media (orientation:portrait) and (max-width:900px){
+  #screen-select:not(.hidden){display:block;padding:0;background:none;overflow-y:auto;overscroll-behavior:contain}
+  #screen-select:not(.hidden) > .sheet-wide{width:100%;max-height:none;margin:0 auto;overflow:visible}
+  .campaign-map{--map-inset-x:17px}
+}
+
+/* --- Combat slice: mobile fire button beside ability (portrait + landscape) --- */
+#fireBtn{
+  position:absolute;pointer-events:auto;
+  right:calc(max(16px,env(safe-area-inset-right)) + 116px);
+  bottom:max(24px,env(safe-area-inset-bottom));z-index:13;
+  width:88px;height:88px;min-width:44px;min-height:44px;border-radius:50%;
+  border:3px solid #ffe0a3;background:radial-gradient(circle at 35% 28%,#e8663c,#8a2a16 72%);
+  color:#fff7e0;font-weight:900;font-size:13px;line-height:1.1;cursor:pointer;
+  box-shadow:0 8px 22px rgba(0,0,0,.5);touch-action:none;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;user-select:none;-webkit-user-select:none;
+}
+#fireBtn:active,#fireBtn.firing{transform:scale(.96);filter:brightness(1.12)}
+#fireLabel{position:relative;z-index:2;pointer-events:none}
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #stage{--p-fire:calc(var(--p-deck-h) - 32px)}
+  body.in-game #fireBtn{
+    right:calc(max(18px,env(safe-area-inset-right)) + var(--p-ability) + 10px);
+    bottom:calc((var(--p-deck-h) - var(--p-fire)) / 2);
+    width:var(--p-fire);height:var(--p-fire);font-size:clamp(11px,2.9vw,13px);
+  }
+}
+@media (orientation:landscape) and (max-height:500px){
+  body.in-game #fireBtn{
+    right:calc(max(14px,env(safe-area-inset-right)) + clamp(76px,22dvh,90px) + 12px);
+    bottom:max(12px,env(safe-area-inset-bottom));
+    width:clamp(60px,17dvh,70px);height:clamp(60px,17dvh,70px);font-size:12px;
+  }
+}
+
+/* --- Combat slice: pre-game weapon select --- */
+.weapon-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;font-weight:800;color:#ffe9bb;font-size:13.5px}
+.weapon-field select{flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid rgba(243,229,195,.55);background:#2b2113;color:#ffe9bb;font:inherit;font-size:13px;cursor:pointer}
+.weapon-desc{margin:6px 0 0;color:#cfe0d2;font-size:12.5px;line-height:1.4}
+
+/* Art loading overlay, independent of the canvas and usable in either orientation. */
+#assetLoading{position:fixed;inset:0;display:grid;place-items:center;min-height:100dvh;z-index:110;color:#ffe9bb;background:radial-gradient(ellipse at 50% 70%,#1d454b,#101818 69%);padding:24px}
+#assetLoading[hidden],#assetRetry[hidden]{display:none}
+.asset-load-panel{width:min(100%,36rem);text-align:center;padding:clamp(20px,7vw,46px) 18px;border:1px solid #bc975b66;border-radius:20px;background:#141d1deb;box-shadow:0 12px 55px #0006}
+.asset-load-panel h1{font-size:clamp(1.7rem,6vw,2.7rem);line-height:1.04;margin:1.2rem 0 1.5rem;color:#ffe9bb}
+.asset-load-kicker{font-size:.77rem;letter-spacing:.18em;color:#e3a857}
+.asset-load-kicker span{font-size:.65em}
+#assetProgress{display:block;width:min(22rem,100%);height:12px;margin:0 auto .65rem;accent-color:#e5a84c}
+#assetProgressText,#assetLoadNote{color:#ebdab9;font-size:.95rem}
+#assetLoadNote{min-height:2.5em;margin:.9rem 0 0}
+
+/* R3: no scroll on the cover. Description yields before navigation does. */
+body:has(#screen-home:not(.hidden)){overflow:hidden;overscroll-behavior:none}
+body:has(#screen-home:not(.hidden)) #screen-home{overflow:hidden;overscroll-behavior:none}
+body:has(#screen-home:not(.hidden)) .home-panel{height:100%;min-height:0;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-home:not(.hidden)) .home-panel .home-lead{font-size:clamp(12px,1.9dvh,16px);line-height:1.28;margin-bottom:12px}
+  .home-panel .btn-big,.home-panel .btn-primary.btn-big{min-height:44px;padding:.42em .68em}
+  .home-panel .home-foot{margin-top:8px;font-size:12px}
+}
+@media (orientation:portrait) and (max-width:900px) and (max-height:640px){
+  body:has(#screen-home:not(.hidden)) .home-panel .menu-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-width:100%}
+  .home-panel .menu-col .btn{font-size:clamp(12px,3.8vw,15px);justify-content:center;text-align:center;padding:5px 4px}
+  .home-panel h1{font-size:clamp(29px,7.3dvh,44px);margin-bottom:5px}
+  .home-panel .eyebrow{font-size:10px;margin-bottom:5px}
+}
+@media (orientation:portrait) and (max-height:465px){
+  body:has(#screen-home:not(.hidden)) .home-panel .home-lead,.home-panel .home-foot{display:none}
+}
+@media (orientation:landscape) and (max-height:480px){
+  body:has(#screen-home:not(.hidden)) #stage{left:0;top:0;width:100vw;height:100dvh;transform:none}
+  .home-panel h1 br{display:none}
+  .home-panel h1 br::after{content:" "}
+  .home-panel h1{word-spacing:.08em}
+  .home-panel .eyebrow,.home-panel .home-foot{display:none}
+  .home-panel .btn-big,.home-panel .btn-primary.btn-big{min-height:44px;padding:.37em .75em;justify-content:center}
+}
+@media (orientation:landscape) and (max-height:255px){
+  .home-panel h1{font-size:26px}
+}
+
+/* Old single-card tilt is replaced by a two-sided, directionally hinged page. */
+.folio-leaf{display:none}
+@media (orientation:portrait) and (max-width:640px){
+  #screen-select .cards.heroes{perspective:760px;transform-style:preserve-3d;isolation:isolate}
+  .folio-leaf{
+    position:absolute;display:block;inset:0;z-index:5;pointer-events:none;
+    transform-origin:left center;transform-style:preserve-3d;
+    transform:rotateY(var(--fold-angle,0deg));
+
+  }
+  .folio-leaf.folio-backward{transform-origin:right center}
+  .folio-leaf.folio-settle{transition:transform 370ms cubic-bezier(.22,.74,.28,1)}
+  #screen-select .cards .folio-front,.folio-verso{
+    position:absolute;display:flex;inset:0;width:100%;height:100%;margin:0;
+    backface-visibility:hidden;border-radius:12px;overflow:hidden;
+  }
+  .folio-front::before,.folio-verso::before{
+    content:"";position:absolute;inset:0;z-index:5;pointer-events:none;
+    background:linear-gradient(90deg,rgba(8,4,0,.62),transparent 30%,rgba(255,235,176,.38) 86%,rgba(65,40,9,.55));
+    opacity:var(--fold-light,0);
+    transition:opacity 370ms;
+  }
+  .folio-settle .folio-front::before,.folio-settle .folio-verso::before{animation:tide-fold-shadow 370ms ease-in-out both}
+  .folio-backward .folio-front::before{transform:scaleX(-1)}
+  .folio-verso{
+    transform:rotateY(180deg);align-items:center;justify-content:center;
+    padding:12px;background:repeating-linear-gradient(0deg,#af8852 0 1px,#c9a161 2px 6px);
+    border:1px solid #e6cc98;color:#422e1b;letter-spacing:.14em;
+    font:600 11px Georgia,serif;text-transform:uppercase;
+  }
+}
+
+/* Illustrated, dependency-free shark reveal. It never waits on the network. */
+#assetLoading{padding:clamp(6px,3vmin,22px)}
+.asset-load-panel{width:min(100%,36rem);padding:clamp(10px,2.4vmin,26px);display:grid;justify-items:center;gap:6px}
+.asset-load-panel h1{margin:.25em 0;line-height:1.06;font-size:clamp(21px,5.25vmin,36px)}
+.tide-dive{height:min(25dvh,190px);width:min(100%,430px);margin:2px 0 4px;overflow:hidden;border-radius:14px;background:#224548;box-shadow:inset 0 0 18px #132f34}
+.tide-dive svg{display:block;width:100%;height:100%}
+.tide-approach,.tide-jaw,.tide-swim{transform-box:view-box}
+.tide-approach{transform-origin:49.4% 52%;animation:tide-approach 2.8s cubic-bezier(.14,.66,.28,1) both}
+.tide-swim{transform-origin:49.4% 52%;animation:tide-swim 2.5s ease-in-out infinite}
+.tide-jaw{transform-origin:49.4% 60%;transform:translateY(-8px) scaleY(.57)}
+.tide-bubbles{animation:tide-bubbles 3.2s ease-out infinite}
+.tide-ready .tide-approach{animation:tide-strike 300ms cubic-bezier(.32,.08,.28,1) both}
+.tide-ready .tide-jaw{animation:tide-open 290ms ease-out both}
+.tide-error .tide-approach,.tide-error .tide-swim,.tide-error .tide-bubbles{animation-play-state:paused}
+@keyframes tide-approach{0%{opacity:.42;transform:translate(-9px,-15px) scale(.24)}100%{opacity:1;transform:translate(0,-2px) scale(.98)}}
+@keyframes tide-swim{0%,100%{transform:translateY(-3px) rotate(-1.5deg)}50%{transform:translateY(3px) rotate(1.5deg)}}
+@keyframes tide-open{from{transform:translateY(-8px) scaleY(.57)}to{transform:translateY(13px) scaleY(1.23)}}
+@keyframes tide-strike{from{transform:var(--tide-start-transform,translateY(-2px) scale(.94))}to{transform:translateY(-11px) scale(1.45)}}
+@keyframes tide-bubbles{0%{transform:translateY(9px);opacity:.28}70%,100%{transform:translateY(-18px);opacity:0}}
+#assetProgress{margin:0 auto;width:min(22rem,100%);height:12px}
+#assetLoadNote{margin:0;min-height:1.4em}
+@media (prefers-reduced-motion:reduce){
+  .tide-approach,.tide-swim,.tide-jaw,.tide-bubbles,.folio-leaf{animation:none!important;transition:none!important}
+  .tide-approach{transform:none}
+}
+
+@keyframes tide-fold-shadow{0%,100%{opacity:0}48%{opacity:.82}}
+.folio-under{display:none}
+@media (orientation:portrait) and (max-width:640px){
+  #screen-select .cards .folio-under:not([hidden]){
+    position:absolute;display:flex;inset:0;z-index:4;overflow:hidden;
+    width:100%;height:100%;margin:0;opacity:.97;pointer-events:none;
+  }
+}
+
+@media (orientation:landscape) and (max-height:300px){
+  .asset-load-panel{grid-template-columns: minmax(100px,.95fr) minmax(150px,1.05fr);gap:4px 11px;width:min(100%,45rem)}
+  .asset-load-panel>:not(.tide-dive){grid-column:2}
+  .tide-dive{grid-area:1/1/span 6/2;width:100%;height:auto;aspect-ratio:360/173;align-self:center}
+  .asset-load-panel h1{font-size:clamp(16px,5.4vmin,22px)}
+  #assetProgressText,#assetLoadNote{font-size:.77rem}
+}
+
+/* Keep the whole illustrated crew on the same plain parchment. */
+#screen-select .hero-card .card-img,#screen-select .hero-card .card-img img{background:#d8ccb2;object-fit:contain;object-position:center}
+/* A lock badge already explains the unlock; keep the illustration readable. */
+#screen-select .hero-card.locked .card-img{filter:brightness(.94)}
+/* --- Combat slice: pre-game weapon shop --- */
+.weapon-shop{margin-top:10px;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(243,229,195,.34);background:rgba(10,18,16,.42)}
+.weapon-shop-head{display:flex;align-items:center;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;margin-bottom:6px}
+.weapon-shop-head strong{font-family:Georgia,serif;font-size:15px;color:#ffe9bb}
+.weapon-wallet{display:inline-flex;align-items:baseline;gap:5px;padding:3px 10px;border-radius:999px;border:1.5px solid rgba(255,209,102,.65);background:rgba(255,179,71,.14);color:#ffe9bb;font-weight:800;font-size:12.5px;white-space:nowrap}
+.weapon-wallet b{font-size:16px;color:#ffd166;font-variant-numeric:tabular-nums}
+.weapon-catalog{list-style:none;margin:0 0 7px;padding:0;display:grid;gap:4px}
+.weapon-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:4px 7px;padding:4px 7px;border-radius:8px;background:rgba(0,0,0,.24);border:1px solid transparent;font-size:11.5px;line-height:1.25}
+.weapon-item-name{font-weight:800;color:#ffe9bb;min-width:0}
+.weapon-item-cost{color:#ffd166;font-weight:900;white-space:nowrap}
+.weapon-item-state{color:#cfe0d2;white-space:nowrap;font-weight:700}
+.weapon-item.owned .weapon-item-state{color:#9fe8d8}
+.weapon-item.equipped{border-color:rgba(233,168,58,.7);background:rgba(233,168,58,.13)}
+.weapon-item.equipped .weapon-item-state{color:#ffd98f}
+.weapon-item.pending{border-color:rgba(159,232,216,.65);border-style:dashed}
+.weapon-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;font-weight:800;color:#ffe9bb;font-size:13px}
+.weapon-field select{flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:10px;border:2px solid rgba(243,229,195,.55);background:#2b2113;color:#ffe9bb;font:inherit;font-size:13px;cursor:pointer}
+.weapon-field select:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.weapon-desc{margin:5px 0 0;color:#cfe0d2;font-size:12px;line-height:1.4}
+.weapon-shop-actions{display:flex;margin-top:6px}
+.weapon-buy-btn{width:100%;min-height:40px;padding:.5em .8em;font-size:12.5px;line-height:1.25;white-space:normal}
+.weapon-buy-btn.insufficient{border-color:rgba(255,170,140,.8)}
+.weapon-shop-msg{min-height:1.25em;margin:4px 0 0;color:#ffd98f;font-size:12px;line-height:1.35}
+@media (orientation:landscape) and (min-width:901px) and (max-height:820px){
+  .weapon-shop{margin-top:8px;padding:7px 9px}
+  .weapon-item{padding:3px 6px;font-size:11px}
+  .weapon-buy-btn{min-height:36px;padding:.4em .7em;font-size:12px}
+}
+@media (orientation:portrait) and (max-width:640px){
+  .weapon-item{grid-template-columns:minmax(0,1fr) auto}
+  .weapon-item-state{grid-column:1/-1;white-space:normal}
+  .weapon-shop-head strong{font-size:16px}
+  .weapon-wallet{font-size:13px}
+  .weapon-buy-btn{min-height:44px;font-size:13.5px}
+}
+/* Prevent the weapon selector's longest option from widening the mobile book. */
+@media (orientation:portrait) and (max-width:640px){
+  #screen-select .select-lower{grid-template-columns:minmax(0,1fr)}
+  #screen-select .select-lower>*,
+  #screen-select .cards.heroes,
+  #screen-select .weapon-shop{min-width:0;max-width:100%}
+  #screen-select .cards.heroes{grid-template-columns:minmax(0,1fr)}
+  #screen-select .weapon-field select{width:0}
+}
