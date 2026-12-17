@@ -186,19 +186,69 @@ function buildEnemies(lv){
 
 /* ---------- images (hero cutouts preserved 4:1; v2 worlds/enemies/props with cache-busting query) ---------- */
 const ASSET_V='?v=2';
+/* Art stays WebP by default. A compact JPEG/PNG copy is fetched as a script
+   only if a separate image request stalls/fails, or on ?art=compat. */
+const ART_PACK={"assets/anchovy-ambient.webp":1,"assets/aya.webp":1,"assets/barracuda-enemy.webp":1,"assets/campaign-chart-mobile.webp":1,"assets/campaign-chart.webp":1,"assets/eel-enemy.webp":1,"assets/ember-frames.webp":1,"assets/expansion/covers/cover-arch.webp":1,"assets/expansion/covers/cover-grass.webp":2,"assets/expansion/covers/cover-harbor-dawn.webp":2,"assets/expansion/covers/cover-lighthouse.webp":2,"assets/expansion/covers/cover-market.webp":2,"assets/expansion/covers/cover-moon.webp":3,"assets/expansion/covers/cover-reef.webp":3,"assets/expansion/covers/cover-snow.webp":3,"assets/expansion/covers/cover-storm.webp":3,"assets/expansion/covers/cover-volcano.webp":3,"assets/expansion/covers/portrait-arch.webp":4,"assets/expansion/covers/portrait-grass.webp":4,"assets/expansion/covers/portrait-harbor-dawn.webp":4,"assets/expansion/covers/portrait-lighthouse.webp":4,"assets/expansion/covers/portrait-market.webp":4,"assets/expansion/covers/portrait-moon.webp":5,"assets/expansion/covers/portrait-reef.webp":5,"assets/expansion/covers/portrait-snow.webp":5,"assets/expansion/covers/portrait-storm.webp":5,"assets/expansion/covers/portrait-volcano.webp":5,"assets/expansion/heroes/hana-sprite.webp":5,"assets/expansion/heroes/hana.webp":6,"assets/expansion/heroes/kai-7-sprite.webp":6,"assets/expansion/heroes/kai-7.webp":6,"assets/expansion/heroes/mika-sprite.webp":6,"assets/expansion/heroes/mika.webp":6,"assets/expansion/heroes/nami-sprite.webp":6,"assets/expansion/heroes/nami.webp":6,"assets/expansion/heroes/tadao-sprite.webp":7,"assets/expansion/heroes/tadao.webp":7,"assets/geisha-cover.webp":7,"assets/geisha-portrait.webp":7,"assets/genzo.webp":7,"assets/jelly-enemy.webp":7,"assets/koi-ambient.webp":7,"assets/lantern-prop.webp":7,"assets/lionfish-enemy.webp":7,"assets/reef-world.webp":8,"assets/ren.webp":8,"assets/storm-world.webp":8,"assets/village-world.webp":8};
+const artPacks=new Map();
+const forceCompatArt=new URLSearchParams(location.search).get('art')==='compat';
+function embeddedArt(path){
+  const n=ART_PACK[path];
+  if(!n)return Promise.resolve(null);
+  if(!artPacks.has(n)){
+    const loaded=new Promise(resolve=>{
+      const tag=document.createElement('script');
+      const finish=()=>{clearTimeout(timer);resolve(window.tideArtPack||{});};
+      const timer=setTimeout(finish,7000);
+      tag.src='art-pack-'+n+'.js?v=1';
+      tag.onload=tag.onerror=finish;
+      document.head.appendChild(tag);
+    });
+    artPacks.set(n,loaded);
+  }
+  return artPacks.get(n).then(pack=>pack[path]||null);
+}
+function setArt(im,src,onReady){
+  const path=src.split('?')[0];
+  const normal=path+'?art=1';
+  let rescued=false,done=false,timer;
+  const ready=()=>{
+    if(done||!im.naturalWidth)return;
+    done=true;clearTimeout(timer);
+    if(onReady)onReady(im.src);
+  };
+  const recover=()=>{
+    if(done||rescued)return;
+    rescued=true;
+    embeddedArt(path).then(data=>{
+      if(!done&&data)im.src=data;
+      else if(!done&&forceCompatArt)im.src=normal;
+    }).catch(()=>{});
+  };
+  im.onload=ready;im.onerror=recover;
+  if(forceCompatArt)recover();
+  else{
+    timer=setTimeout(recover,2800);
+    im.src=normal;
+    if(im.complete&&im.naturalWidth)ready();
+  }
+  return im;
+}
+function makeArt(src,onReady){
+  const im=new Image();im.decoding='async';return setArt(im,src,onReady);
+}
 const heroImgs={};
-for(const k in HEROES){const im=new Image();im.decoding='async';im.src=heroSpriteSrc(HEROES[k]);heroImgs[k]=im;}
+for(const k in HEROES){heroImgs[k]=makeArt(heroSpriteSrc(HEROES[k]));}
 // side_scroll_mode: scenery-only parallax plates (see drawWorldArt); collision stays in route data.
 const worldImgs={};
-Object.keys(THEMES).forEach(id=>{const im=new Image();im.decoding='async';im.src='assets/'+id+'-world.webp'+ASSET_V;worldImgs[id]=im;});
+Object.keys(THEMES).forEach(id=>{worldImgs[id]=makeArt('assets/'+id+'-world.webp');});
 const enemyImgs={};
-['eel','jelly','barracuda','lionfish'].forEach(k=>{const im=new Image();im.decoding='async';im.src='assets/'+k+'-enemy.webp'+ASSET_V;enemyImgs[k]=im;});
+['eel','jelly','barracuda','lionfish'].forEach(k=>{enemyImgs[k]=makeArt('assets/'+k+'-enemy.webp');});
 /* ember wisp atlas: horizontal 4-frame strip (96x112 cells, base anchored) */
-const emberImg=new Image();emberImg.decoding='async';emberImg.src='assets/ember-frames.webp?v=10';
+const emberImg=makeArt('assets/ember-frames.webp');
 /* harmless ambient fish (procedural fallback when a raster is unavailable) */
 const ambientImgs={};
 [['koi','assets/koi-ambient.webp'],['anchovy','assets/anchovy-ambient.webp']].forEach(pair=>{
-  const im=new Image();im.decoding='async';im.src=pair[1];ambientImgs[pair[0]]=im;
+  ambientImgs[pair[0]]=makeArt(pair[1]);
 });
 function imgLoaded(im){return !!(im&&im.complete&&im.naturalWidth>0);}
 // v6: rock/wood raster props are intentionally not used — obstacles, walls and
@@ -2601,7 +2651,6 @@ function respawnAtCheckpoint(){
 
 /* ---------- home splash rotation (known cover/portrait pairs only) ---------- */
 const SPLASHES=['harbor-dawn','lighthouse','storm','market','volcano','reef','arch','grass','moon','snow'];
-const SPLASH_FALLBACK={cover:'assets/geisha-cover.webp?v=7',portrait:'assets/geisha-portrait.webp?v=7'};
 let splashIndex=0,splashToken=0;
 const SPLASH_INTERVAL_MS=7000;
 let homeRotateTimer=null;
@@ -2629,13 +2678,8 @@ function applySplash(idx,silent){
   const cnt=$('splashCount');if(cnt)cnt.textContent=(splashIndex+1)+' / '+SPLASHES.length;
   const token=++splashToken;
   const setVar=(name,val)=>{try{if(home.style&&home.style.setProperty)home.style.setProperty(name,'url("'+val+'")');}catch(e){}};
-  setVar('--splash-cover',cover);setVar('--splash-portrait',portrait);
-  [['--splash-cover',cover,SPLASH_FALLBACK.cover],['--splash-portrait',portrait,SPLASH_FALLBACK.portrait]].forEach(pair=>{
-    try{
-      const probe=new Image();
-      probe.onerror=()=>{if(token!==splashToken)return;setVar(pair[0],pair[2]);};
-      probe.src=pair[1];
-    }catch(e){}
+  [['--splash-cover',cover],['--splash-portrait',portrait]].forEach(([name,src])=>{
+    makeArt(src,url=>{if(token===splashToken)setVar(name,url);});
   });
   if(!silent)announce('Фон меню '+(splashIndex+1)+' из '+SPLASHES.length);
 }
@@ -2939,7 +2983,18 @@ function frame(ts){
   }
   render(t);
 }
+/* Selectors use CSS custom properties so the old art stays until the new one decodes. */
+function initArtSurfaces(){
+  document.querySelectorAll('img[data-art]').forEach(im=>setArt(im,im.getAttribute('data-art')));
+  const map=$('campaignMap');
+  if(map){
+    [['--map-art','assets/campaign-chart.webp'],['--map-art-mobile','assets/campaign-chart-mobile.webp']].forEach(([name,src])=>{
+      makeArt(src,url=>map.style.setProperty(name,'url("'+url+'")'));
+    });
+  }
+}
 /* init */
+initArtSurfaces();
 resize();
 applySplash(0,true);
 syncSettingsUI();
