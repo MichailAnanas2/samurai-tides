@@ -129,3 +129,50 @@ body:not(.in-game) #stage{left:0;top:0;width:100%;height:100dvh;transform:none;b
   #screen-select .camp-node{width:40px;height:40px;min-width:40px;min-height:40px}
   #screen-select .sheet-foot{gap:3px}
 }
+
+/* 0.0.5 fullscreen hotfix: the world is the entire viewport, not a grid
+   cell between opaque HUD and control strips. UI stays on top of the
+   live canvas and only the individual controls receive touches. */
+body.in-game #stage{
+  position:fixed;inset:0;transform:none;
+  width:100vw;width:100dvw;height:100vh;height:100dvh;
+  display:block;padding:0;overflow:hidden;box-shadow:none;
+}
+body.in-game #game{
+  position:absolute;inset:0;display:block!important;
+  width:100%;height:100%;min-width:0;min-height:0;
+  max-width:none;max-height:none;aspect-ratio:auto;box-shadow:none;
+}
+body.in-game #hud{
+  position:absolute;inset:0 0 auto;width:100%;height:auto;
+  padding-top:max(8px,env(safe-area-inset-top));
+  padding-left:max(8px,env(safe-area-inset-left));
+  padding-right:max(8px,env(safe-area-inset-right));
+  background:transparent;
+}
+body.in-game #touchControls{
+  position:absolute;inset:auto 0 0;width:100%;height:0;background:transparent;
+  pointer-events:none;
+}
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #hud{
+    height:calc(var(--p-hud-h) + env(safe-area-inset-top));
+    padding:calc(2px + env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) 2px max(4px,env(safe-area-inset-left));
+  }
+  body.in-game #joystick{
+    left:max(8px,env(safe-area-inset-left));
+    bottom:max(9px,env(safe-area-inset-bottom));
+  }
+  body.in-game #abilityBtn{
+    right:max(8px,env(safe-area-inset-right));
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  body.in-game #fireBtn{
+    right:calc(max(8px,env(safe-area-inset-right)) + var(--p-ability) + 8px);
+    bottom:max(15px,env(safe-area-inset-bottom));
+  }
+  /* Translucent controls, so the continuing painted sea is visible. */
+  body.in-game #joystick{background:radial-gradient(circle at 35% 30%,rgba(255,240,200,.24),rgba(20,16,10,.54) 65%)}
+  body.in-game #abilityBtn{background:radial-gradient(circle at 35% 28%,rgba(239,164,61,.92),rgba(154,85,16,.78) 72%)}
+  body.in-game #fireBtn{background:radial-gradient(circle at 35% 28%,rgba(232,102,60,.92),rgba(138,42,22,.78) 72%)}
+}

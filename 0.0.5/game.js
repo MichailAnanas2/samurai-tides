@@ -3895,7 +3895,7 @@ function resize(){
   const bw=Math.max(2,Math.round(cssW*dpr)),bh=Math.max(2,Math.round(cssH*dpr));
   if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh;}
   renderScale=canvas.height/H;
-  viewWidth=clamp(canvas.width/renderScale,240,4096);
+  viewWidth=canvas.width/renderScale; // exact visible extent, even on very tall/wide screens
   scaleCss=renderScale/dpr;
   const orient=(window.innerWidth||cssW)>=(window.innerHeight||cssH)?'landscape':'portrait';
   const orientChanged=lastOrientation!==''&&orient!==lastOrientation;
@@ -3906,6 +3906,7 @@ function resize(){
 }
 window.addEventListener('resize',resize);
 window.addEventListener('orientationchange',()=>requestAnimationFrame(resize));
+if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>requestAnimationFrame(resize));
 if(typeof ResizeObserver==='function'){
   try{
     const ro=new ResizeObserver(()=>resize());
