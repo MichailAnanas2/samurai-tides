@@ -1,0 +1,6 @@
+Playgama Bridge SDK, version 2.5.3, unmodified separate JavaScript bundle.
+Source: https://github.com/Playgama/bridge
+Official npm package: https://www.npmjs.com/package/@playgama/bridge/v/2.5.3
+Downloaded package: https://registry.npmjs.org/@playgama/bridge/-/bridge-2.5.3.tgz
+License: GNU LGPL-3.0-or-later, see PLAYGAMA-BRIDGE-LICENSE.txt.
+The SDK remains a replaceable separate script rather than a combined game bundle; no game-specific modifications were made.

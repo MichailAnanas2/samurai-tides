@@ -1,0 +1,10 @@
+{
+  "advertisement": {
+    "interstitial": {
+      "placements": [
+        {"id":"level_completed"},
+        {"id":"level_failed"}
+      ]
+    }
+  }
+}
