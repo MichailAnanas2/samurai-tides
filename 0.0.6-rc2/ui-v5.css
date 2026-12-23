@@ -1,0 +1,187 @@
+/* v0.0.5: finite, individually paged screens. No scroll containers. */
+html,body{overflow:hidden;overscroll-behavior:none;width:100%;height:100%;margin:0}
+[hidden]{display:none!important}
+#stage{overflow:hidden}
+body:not(.in-game) #stage{left:0;top:0;width:100%;height:100dvh;transform:none;box-shadow:none}
+.screen,.sheet,.hero-offer{overflow:hidden!important;overscroll-behavior:none}
+#screen-select:not(.hidden),#screen-help:not(.hidden){display:grid;place-items:center;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:rgba(10,19,20,.6)}
+#screen-select:not(.hidden)>.sheet-wide,#screen-help:not(.hidden)>.sheet{display:flex;flex-direction:column;gap:clamp(5px,1.3dvh,10px);width:min(960px,100%);height:min(100%,740px);min-height:0!important;max-height:100%!important;margin:0;padding:clamp(8px,2.2vmin,18px);border:1px solid #cbb17a;border-radius:15px;overflow:hidden}
+#screen-select .sheet-head,#screen-help .sheet-head{align-items:center;margin:0;gap:6px;flex:0 0 auto}
+#screen-select .sheet-head h2,#screen-help .sheet-head h2{font-size:clamp(20px,4.2vmin,32px);margin:0}
+#campaignProgress{display:block;font-size:clamp(11px,2.7vmin,14px);line-height:1.15;margin-top:3px}
+#screen-select .map-legend{display:none}
+.select-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;flex:none}
+.select-tabs .btn{padding:5px 3px;min-width:0;min-height:40px;font-size:clamp(11px,3.35vmin,16px);letter-spacing:0;white-space:nowrap}
+.select-tabs .btn[aria-pressed=true]{border-color:#ffd166;color:#fff3cf;background:linear-gradient(#735235,#46331f)}
+.select-content{flex:1 1 0;min-height:0;min-width:0;position:relative}
+.select-page{position:absolute;inset:0;display:flex;flex-direction:column;gap:7px;justify-content:center;min-width:0;min-height:0}
+.select-page[data-select-page=map]{justify-content:stretch}
+#mapPager{flex:none;margin:0!important;gap:5px!important;height:44px}
+#mapPager .btn{min-width:44px;padding:4px 12px}
+#mapChapterLabel{display:block;font-size:clamp(11px,3vmin,15px);text-align:center}
+#screen-select .campaign-map{margin:0;min-height:0;max-height:none;flex:1;aspect-ratio:auto;--map-inset-x:12px}
+#screen-select .camp-node{width:44px;height:44px;min-width:44px;min-height:44px}
+#screen-select .briefing{padding:clamp(12px,3vmin,24px);border-color:#bb9b63;margin:0 0 12px}
+#screen-select .briefing h3{font-size:clamp(18px,4.5vmin,30px);line-height:1.15}
+#screen-select .briefing p{font-size:clamp(12px,3.4vmin,18px);line-height:1.35;overflow-wrap:anywhere}
+#screen-select .sheet-foot{position:static;flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0;padding:7px 0 0;min-width:0;box-shadow:none;border-radius:0;background:none}
+#screen-select .sheet-foot p{font-size:clamp(11px,3vmin,14px);line-height:1.2;overflow-wrap:anywhere}
+#screen-select .sheet-foot .btn{min-width:0;min-height:44px;padding:7px 13px;font-size:clamp(12px,3.1vmin,16px);white-space:normal;max-width:100%}
+#screen-select .crew-panel{height:100%;min-height:0;display:flex;flex-direction:column;gap:6px}
+#screen-select .pager-nav,.weapon-folio,.help-pager{display:flex!important;align-items:center;justify-content:space-between;gap:10px;margin:0;flex:none}
+#screen-select .pager-btn{display:grid;place-items:center;flex:none;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;border:1px solid #d4bc85;background:#493722;font-size:24px;line-height:1;color:#ffe9bb}
+#screen-select .cards.heroes{display:block;flex:1 1 0;height:100%;min-height:0;position:relative;margin:0;touch-action:pan-x}
+#screen-select .cards .hero-card{display:none;min-height:0;width:100%;height:100%;gap:8px;margin:0;padding:10px;max-width:none}
+#screen-select .cards .hero-card.pager-active{display:flex}
+#screen-select .hero-card .card-img{flex:1 1 0;height:auto;min-height:48px;max-height:280px}
+#screen-select .hero-card .card-body{flex:none;gap:4px;min-height:0}
+#screen-select .hero-card .desc{display:block;line-height:1.3;-webkit-line-clamp:unset;overflow:visible}
+#screen-select .hero-card .stats{display:none}
+#screen-select .hero-lock-note{flex:none;min-height:0;margin:0;font-size:clamp(11px,2.9vmin,14px);line-height:1.2}
+#screen-select .weapon-shop{padding:0;gap:7px;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;margin:0;border:0;background:none}
+#screen-select .weapon-shop-head{margin:0}
+.weapon-preview{min-height:32px;flex:1 1 0;position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at center,#2b514e,#162b2c);border:1px solid #8a7856;border-radius:12px;overflow:hidden}
+.weapon-preview canvas{width:100%;height:100%;object-fit:contain;display:block;position:absolute}
+#screen-select .weapon-catalog{margin:0;display:block;flex:none}
+#screen-select .weapon-item{padding:6px 9px;font-size:clamp(12px,3.1vmin,16px);grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+#screen-select .weapon-item-state{grid-column:1/-1;white-space:normal}
+#screen-select .weapon-item[hidden]{display:none}
+#screen-select .weapon-desc{margin:0;font-size:clamp(12px,3vmin,15px);line-height:1.25;flex:none}
+#screen-select .weapon-shop-actions{margin:0;flex:none}
+#screen-select .weapon-buy-btn{width:100%;min-height:44px;padding:6px 10px;font-size:clamp(12px,3vmin,16px)}
+#screen-select .weapon-shop-msg{margin:0;min-height:0;font-size:clamp(11px,2.8vmin,13px);line-height:1.2}
+#screen-help .sheet{width:min(700px,100%);height:min(100%,560px)}
+.help-pager .btn{min-height:44px}
+#helpPageCount{font-weight:750;white-space:nowrap}
+#screen-help .help-grid{flex:1 1 0;min-height:0;display:block}
+#screen-help .help-grid>div{background:rgba(12,25,25,.55);padding:clamp(10px,3vmin,22px);border:1px solid #8b795a;border-radius:12px}
+#screen-help .help-grid h3{font-size:clamp(17px,4vmin,24px);margin:0 0 7px}
+#screen-help .help-grid p{font-size:clamp(13px,3.3vmin,17px);line-height:1.4}
+#screen-settings:not(.hidden){display:flex;align-items:center;justify-content:center;padding:8px}
+#screen-settings .sheet,#screen-pause .sheet,#screen-end .sheet{height:auto!important;min-height:0!important;max-height:calc(100% - 8px)!important;overflow:hidden!important}
+#screen-settings .sheet{padding:12px 16px!important}
+#screen-end .sheet{width:min(520px,100%);padding:12px}
+#screen-end .result-box{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}
+#screen-end .result-box div{padding:6px}
+#screen-end .result-box span{font-size:10px;letter-spacing:0}
+#screen-end .result-box strong{font-size:16px}
+#screen-end #endText{font-size:clamp(12px,2.9vmin,15px);line-height:1.25;margin:5px 0}
+#screen-end .menu-col,#screen-pause .menu-col{display:grid;width:100%;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));margin:8px auto 0}
+#screen-end #nextBtn{grid-column:1/-1}
+#screen-end .menu-col .btn,#screen-pause .menu-col .btn{padding:6px 5px;min-height:42px;font-size:clamp(12px,3.3vmin,16px)}
+@media (orientation:portrait) and (max-width:900px){
+  body:has(#screen-select:not(.hidden)) #screen-select .sheet,body:has(#screen-help:not(.hidden)) #screen-help .sheet{min-height:0!important;height:100%;width:100%;max-width:100%;max-height:100%!important;padding:10px}
+  body:has(#screen-select:not(.hidden)) #screen-select .sheet-foot{margin:0;padding:7px 0 0;bottom:auto}
+  #screen-select .sheet-foot{grid-template-columns:1fr}
+  #screen-select .sheet-foot .btn{width:100%}
+  body.in-game #hud{gap:3px;padding:2px 3px}
+  body.in-game #hud .panel-chip{min-width:0;padding:3px 5px}
+  body.in-game .hud-right{gap:3px}
+  body.in-game .hud-center{min-width:0;max-width:none}
+  body.in-game .hud-left{flex:0 0 auto;flex-direction:column;gap:3px;align-items:flex-start}
+  body.in-game #hud .timer{font-size:12px}
+  body.in-game #stage{--p-hud-h:58px;--p-joy:min(90px,27vw);--p-ability:min(78px,24vw);--p-fire:min(70px,22vw)}
+  body.in-game #joystick{left:8px}
+  body.in-game #abilityBtn{right:8px}
+  body.in-game #fireBtn{right:calc(15px + var(--p-ability))}
+}
+@media (orientation:landscape) and (max-height:480px){
+  #screen-select:not(.hidden)>.sheet-wide,#screen-help:not(.hidden)>.sheet{height:100%;padding:7px;gap:4px}
+  #screen-select .sheet-head h2,#screen-help .sheet-head h2{font-size:19px}
+  #screen-select .sheet-head .btn,#screen-help .sheet-head .btn{min-height:35px;padding:4px 12px}
+  #screen-select .select-tabs .btn{min-height:35px;padding:3px}
+  #screen-select .sheet-foot{padding:3px 0 0;gap:6px}
+  #screen-select .sheet-foot .btn{min-height:38px;padding:4px 10px}
+  #mapPager{height:34px}
+  #mapPager .btn{min-height:32px}
+  #screen-select .camp-node{width:36px;height:36px;min-width:36px;min-height:36px;border-width:2px}
+  #screen-select .crew-panel{display:grid;grid-template-columns:1fr;grid-template-rows:32px minmax(0,1fr) auto;gap:3px}
+  #screen-select .pager-btn{width:34px;height:34px;min-width:34px;min-height:34px}
+  #screen-select .cards .hero-card.pager-active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:8px;padding:7px}
+  #screen-select .hero-card .card-img{height:100%;max-height:100%;min-height:0}
+  #screen-select .hero-card .card-body{font-size:11px;gap:3px}
+  #screen-select .hero-card .desc{font-size:11px;line-height:1.2}
+  #screen-select .weapon-shop{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto auto auto 1fr auto;gap:3px 8px}
+  #weaponShop .weapon-shop-head{grid-column:1/-1}
+  #weaponShop .weapon-folio{grid-column:1;grid-row:2}
+  #weaponShop .weapon-preview{grid-column:1;grid-row:3/6}
+  #weaponShop .weapon-catalog{grid-column:2;grid-row:2}
+  #weaponShop .weapon-desc{grid-column:2;grid-row:3;font-size:11px}
+  #weaponShop .weapon-shop-actions{grid-column:2;grid-row:4}
+  #weaponShop .weapon-shop-msg{grid-column:2;grid-row:5;font-size:10px}
+  #weaponShop .weapon-item{font-size:11px;padding:3px 6px}
+  #weaponShop .weapon-buy-btn{min-height:35px;padding:4px}
+  #screen-help .help-pager .btn{min-height:36px}
+  #screen-help .help-grid p{font-size:clamp(12px,2.8vmin,14px);line-height:1.3}
+  #screen-end .sheet{display:grid;width:min(720px,100%);grid-template-columns:1.1fr 1fr;gap:5px 10px;align-items:center;text-align:left}
+  #screen-end .sheet>p,#screen-end .sheet>h2{grid-column:1;margin:0}
+  #screen-end .result-box{grid-column:2;grid-row:1/4;margin:0}
+  #screen-end .menu-col{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
+  #screen-end #nextBtn{grid-column:auto}
+  .hero-offer{padding:10px;max-height:calc(100dvh - 14px)}
+  .offer-hero-art{max-height:80px;margin:4px 0}
+  .hero-offer h2{font-size:23px;margin:2px 0}
+  #offerHeroPrompt{margin:4px 0}
+}
+@media(max-width:359px) and (orientation:portrait){
+  #screen-select .select-tabs .btn{font-size:11px;padding:3px 1px}
+  #screen-select .campaign-map{--map-inset-x:9px}
+  #screen-select .camp-node{width:40px;height:40px;min-width:40px;min-height:40px}
+  #screen-select .sheet-foot{gap:3px}
+}
+
+/* 0.0.5 fullscreen hotfix: the world is the entire viewport, not a grid
+   cell between opaque HUD and control strips. UI stays on top of the
+   live canvas and only the individual controls receive touches. */
+body.in-game #stage{
+  position:fixed;inset:0;transform:none;
+  width:100vw;width:100dvw;height:100vh;height:100dvh;
+  display:block;padding:0;overflow:hidden;box-shadow:none;
+}
+body.in-game #game{
+  position:absolute;inset:0;display:block!important;
+  width:100%;height:100%;min-width:0;min-height:0;
+  max-width:none;max-height:none;aspect-ratio:auto;box-shadow:none;
+}
+body.in-game #hud{
+  position:absolute;inset:0 0 auto;width:100%;height:auto;
+  padding-top:max(8px,env(safe-area-inset-top));
+  padding-left:max(8px,env(safe-area-inset-left));
+  padding-right:max(8px,env(safe-area-inset-right));
+  background:transparent;
+}
+body.in-game #touchControls{
+  position:absolute;inset:auto 0 0;width:100%;height:0;background:transparent;
+  pointer-events:none;
+}
+@media (orientation:portrait) and (max-width:900px){
+  body.in-game #hud{
+    height:calc(var(--p-hud-h) + env(safe-area-inset-top));
+    padding:calc(2px + env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) 2px max(4px,env(safe-area-inset-left));
+  }
+  body.in-game #joystick{
+    left:max(8px,env(safe-area-inset-left));
+    bottom:max(9px,env(safe-area-inset-bottom));
+  }
+  body.in-game #abilityBtn{
+    right:max(8px,env(safe-area-inset-right));
+    bottom:max(12px,env(safe-area-inset-bottom));
+  }
+  body.in-game #fireBtn{
+    right:calc(max(8px,env(safe-area-inset-right)) + var(--p-ability) + 8px);
+    bottom:max(15px,env(safe-area-inset-bottom));
+  }
+  /* Translucent controls, so the continuing painted sea is visible. */
+  body.in-game #joystick{background:radial-gradient(circle at 35% 30%,rgba(255,240,200,.24),rgba(20,16,10,.54) 65%)}
+  body.in-game #abilityBtn{background:radial-gradient(circle at 35% 28%,rgba(239,164,61,.92),rgba(154,85,16,.78) 72%)}
+  body.in-game #fireBtn{background:radial-gradient(circle at 35% 28%,rgba(232,102,60,.92),rgba(138,42,22,.78) 72%)}
+}
+
+/* Bridge device classification takes precedence over pointer media queries. */
+body.touch #touchControls:not(.hidden){display:block!important}body.touch #abilityBtnDesktop{display:none!important}body:not(.touch) #touchControls{display:none!important}body:not(.touch) #abilityBtnDesktop:not(.hidden){display:block!important}
+body.host-paused #stage,body.host-paused #heroOffer{pointer-events:none!important}
+#stage{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+
+/* Purpose-drawn lock symbols, not emoji font glyphs. */
+.camp-node.locked .node-state{width:11px;height:12px;display:block;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M4 7V4a3 3 0 0 1 6 0v3' fill='none' stroke='%23cbb694' stroke-width='2'/%3E%3Crect x='1' y='6' width='12' height='9' rx='2' fill='%23cbb694'/%3E%3Ccircle cx='7' cy='10' r='1.3' fill='%233a3630'/%3E%3C/svg%3E")}
+.card-lock::before,.lg-locked::before{content:'';display:inline-block;vertical-align:-1px;margin-right:4px;width:10px;height:12px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M4 7V4a3 3 0 0 1 6 0v3' fill='none' stroke='%23ffd166' stroke-width='2'/%3E%3Crect x='1' y='6' width='12' height='9' rx='2' fill='%23ffd166'/%3E%3C/svg%3E")}
